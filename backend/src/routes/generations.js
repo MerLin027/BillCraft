@@ -1,5 +1,6 @@
 const router     = require('express').Router()
 const Generation = require('../models/Generation')
+const sendDbError = require('../utils/dbError')
 const auth       = require('../middleware/auth')
 
 // All routes require a valid JWT
@@ -28,8 +29,7 @@ router.get('/', async (req, res) => {
     const generations = await Generation.find({ userId: req.userId }).sort({ createdAt: -1 })
     res.json({ generations })
   } catch (err) {
-    console.error('[GET generations]', err)
-    res.status(500).json({ error: 'Server error.' })
+    sendDbError(res, err, '[GET generations]', 'Generation not found.')
   }
 })
 
@@ -42,6 +42,9 @@ router.post('/', async (req, res) => {
 
   if (!title?.trim()) return res.status(400).json({ error: 'Title is required.' })
   if (!type)          return res.status(400).json({ error: 'Type (Invoice | Contract) is required.' })
+  if (!['Invoice', 'Contract'].includes(type)) {
+    return res.status(400).json({ error: 'Type must be Invoice or Contract.' })
+  }
 
   try {
     // Auto-assign invoice number only for Invoices
@@ -62,8 +65,7 @@ router.post('/', async (req, res) => {
 
     res.status(201).json({ generation })
   } catch (err) {
-    console.error('[POST generations]', err)
-    res.status(500).json({ error: 'Server error.' })
+    sendDbError(res, err, '[POST generations]', 'Generation not found.')
   }
 })
 
@@ -85,8 +87,7 @@ router.patch('/:id', async (req, res) => {
     if (!generation) return res.status(404).json({ error: 'Generation not found.' })
     res.json({ generation })
   } catch (err) {
-    console.error('[PATCH generations/:id]', err)
-    res.status(500).json({ error: 'Server error.' })
+    sendDbError(res, err, '[PATCH generations/:id]', 'Generation not found.')
   }
 })
 
@@ -104,8 +105,7 @@ router.patch('/:id/status', async (req, res) => {
     if (!generation) return res.status(404).json({ error: 'Generation not found.' })
     res.json({ generation })
   } catch (err) {
-    console.error('[PATCH generations/:id/status]', err)
-    res.status(500).json({ error: 'Server error.' })
+    sendDbError(res, err, '[PATCH generations/:id/status]', 'Generation not found.')
   }
 })
 
@@ -116,8 +116,7 @@ router.delete('/:id', async (req, res) => {
     if (!generation) return res.status(404).json({ error: 'Generation not found.' })
     res.json({ message: 'Generation deleted.' })
   } catch (err) {
-    console.error('[DELETE generations/:id]', err)
-    res.status(500).json({ error: 'Server error.' })
+    sendDbError(res, err, '[DELETE generations/:id]', 'Generation not found.')
   }
 })
 

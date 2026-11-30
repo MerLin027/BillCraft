@@ -16,6 +16,12 @@ const generationRoutes   = require('./routes/generations')
 const app  = express()
 const PORT = process.env.PORT || 4000
 
+// Behind Render's load balancer every request arrives from the proxy's address.
+// Trusting one proxy hop makes req.ip the real client IP (from X-Forwarded-For),
+// so the auth rate limiter counts each user separately instead of all users as one.
+// Override with TRUST_PROXY=<hops> if the deployment has a different number of proxies.
+app.set('trust proxy', Number(process.env.TRUST_PROXY ?? (process.env.NODE_ENV === 'production' ? 1 : 0)))
+
 // ── CORS ─────────────────────────────────────────────────────────────────────
 const allowedOrigins = process.env.ALLOWED_ORIGINS
   ? process.env.ALLOWED_ORIGINS.split(',').map(o => o.trim())
@@ -28,7 +34,7 @@ app.use(cors({
       if (allowedOrigins.includes(origin)) {
         return callback(null, true)
       }
-      return callback(new Error('Not allowed by CORS'))
+      return callback(corsRejection())
     }
 
     // Development: Allow requests with no origin (Postman), localhost, loopback
@@ -38,9 +44,16 @@ app.use(cors({
     if (isLocalhost || isLoopback || allowedOrigins.includes(origin)) {
       return callback(null, true)
     }
-    return callback(new Error('Not allowed by CORS'))
+    return callback(corsRejection())
   },
 }))
+
+// A rejected origin is the caller's problem (403), not a server failure (500).
+function corsRejection() {
+  const err = new Error('Origin not allowed.')
+  err.status = 403
+  return err
+}
 
 app.use(express.json())
 
@@ -62,6 +75,15 @@ app.use('/api/contracts',   contractWordRoutes)
 
 // ── 404 fallback ─────────────────────────────────────────────────────────────
 app.use((_req, res) => res.status(404).json({ error: 'Route not found.' }))
+
+// ── Error handler ────────────────────────────────────────────────────────────
+// Errors raised before a route runs (CORS rejection, malformed JSON body) carry
+// their own 4xx status; anything without one is a genuine 500.
+app.use((err, _req, res, _next) => {
+  const status = err.status || err.statusCode || 500
+  if (status >= 500) console.error('[unhandled]', err)
+  res.status(status).json({ error: status >= 500 ? 'Server error.' : err.message })
+})
 
 // ── MongoDB connection → then start server ────────────────────────────────────
 mongoose

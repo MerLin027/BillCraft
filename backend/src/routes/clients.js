@@ -1,5 +1,6 @@
 const router = require('express').Router()
 const Client = require('../models/Client')
+const sendDbError = require('../utils/dbError')
 const auth   = require('../middleware/auth')
 
 // All routes require a valid JWT
@@ -11,8 +12,7 @@ router.get('/', async (req, res) => {
     const clients = await Client.find({ userId: req.userId }).sort({ createdAt: -1 })
     res.json({ clients })
   } catch (err) {
-    console.error('[GET clients]', err)
-    res.status(500).json({ error: 'Server error.' })
+    sendDbError(res, err, '[GET clients]', 'Client not found.')
   }
 })
 
@@ -33,8 +33,7 @@ router.post('/', async (req, res) => {
     })
     res.status(201).json({ client })
   } catch (err) {
-    console.error('[POST clients]', err)
-    res.status(500).json({ error: 'Server error.' })
+    sendDbError(res, err, '[POST clients]', 'Client not found.')
   }
 })
 
@@ -56,8 +55,7 @@ router.put('/:id', async (req, res) => {
     if (!client) return res.status(404).json({ error: 'Client not found.' })
     res.json({ client })
   } catch (err) {
-    console.error('[PUT clients/:id]', err)
-    res.status(500).json({ error: 'Server error.' })
+    sendDbError(res, err, '[PUT clients/:id]', 'Client not found.')
   }
 })
 
@@ -68,8 +66,7 @@ router.delete('/:id', async (req, res) => {
     if (!client) return res.status(404).json({ error: 'Client not found.' })
     res.json({ message: 'Client deleted.' })
   } catch (err) {
-    console.error('[DELETE clients/:id]', err)
-    res.status(500).json({ error: 'Server error.' })
+    sendDbError(res, err, '[DELETE clients/:id]', 'Client not found.')
   }
 })
 
