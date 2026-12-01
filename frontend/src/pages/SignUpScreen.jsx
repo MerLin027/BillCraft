@@ -114,18 +114,9 @@ export default function SignUpScreen() {
             <div className="mb-6">
               <span aria-hidden="true" className="material-symbols-outlined text-[#22c55e] text-4xl">format_quote</span>
             </div>
-            <blockquote className="text-2xl font-medium text-white leading-relaxed mb-4">
+            <blockquote className="text-2xl font-medium text-white leading-relaxed">
               "Freelancing, simplified. Manage your contracts and invoices with absolute confidence."
             </blockquote>
-            <div className="flex items-center gap-4 text-neutral-300 text-sm font-medium">
-              <div className="flex -space-x-2">
-                <div className="w-8 h-8 rounded-full border-2 border-[#1a1a1a] bg-gray-500"></div>
-                <div className="w-8 h-8 rounded-full border-2 border-[#1a1a1a] bg-gray-400"></div>
-                <div className="w-8 h-8 rounded-full border-2 border-[#1a1a1a] bg-gray-300"></div>
-              </div>
-              <div className="h-4 w-px bg-white/20"></div>
-              <span>Trusted by 10,000+ freelancers</span>
-            </div>
           </div>
           {/* Photo credit: required by the image's CC BY-SA 4.0 license */}
           <p className="absolute bottom-3 right-4 left-4 z-10 text-right text-[11px] leading-snug text-white/60">
