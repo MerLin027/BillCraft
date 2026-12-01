@@ -1,28 +1,34 @@
 const express = require('express')
 const PDFDocument = require('pdfkit')
+const { DocInputError, text, number, bool, items: readItems, requireBody, safeFilename } = require('../utils/docInput')
 const router = express.Router()
 
 // POST /api/contracts/download
 router.post('/download', (req, res) => {
-  const {
-    contractTitle = 'Freelance Service Agreement',
-    freelancerName = '',
-    freelancerEmail = '',
-    effectiveDate = '',
-    clientName = '',
-    businessName = '',
-    clientEmail = '',
-    clientPhone = '',
-    businessType = '',
-    items = [],
-    deposit = 50,
-    dueDate = 'Net 30',
-    milestones = false,
-    lateFee = true,
-    ipTransfer = true,
-    portfolio = false,
-  } = req.body
+  // Validate every field before any rendering starts: a type error after
+  // doc.pipe(res) would leave a live pipe into an ended response.
+  let contractTitle, freelancerName, freelancerEmail, effectiveDate, clientName, businessName,
+      clientEmail, clientPhone, businessType, items, deposit, dueDate, milestones, lateFee, ipTransfer, portfolio
+  try {
+    const b = requireBody(req)
+    contractTitle   = text(b, 'contractTitle', 'Freelance Service Agreement', 120)
+    freelancerName  = text(b, 'freelancerName');  freelancerEmail = text(b, 'freelancerEmail')
+    effectiveDate   = text(b, 'effectiveDate');   clientName      = text(b, 'clientName')
+    businessName    = text(b, 'businessName');    clientEmail     = text(b, 'clientEmail')
+    clientPhone     = text(b, 'clientPhone');     businessType    = text(b, 'businessType')
+    items           = readItems(b)
+    deposit         = Math.min(100, Math.max(0, number(b, 'deposit', 50)))
+    dueDate         = text(b, 'dueDate', 'Net 30', 60)
+    milestones      = bool(b, 'milestones', false)
+    lateFee         = bool(b, 'lateFee', true)
+    ipTransfer      = bool(b, 'ipTransfer', true)
+    portfolio       = bool(b, 'portfolio', false)
+  } catch (err) {
+    if (err instanceof DocInputError) return res.status(400).json({ error: err.message })
+    throw err
+  }
 
+  let doc
   try {
 
   const total = items.reduce(
@@ -32,11 +38,11 @@ router.post('/download', (req, res) => {
   const fmt = (n) => '$' + Number(n).toLocaleString('en-US', { minimumFractionDigits: 2 })
   const depositAmt = (total * deposit) / 100
 
-  const filename = `Contract-${(clientName || businessName || 'client').replace(/\s+/g, '_')}.pdf`
+  const filename = safeFilename(`Contract-${clientName || businessName || 'client'}`, 'pdf')
   res.setHeader('Content-Type', 'application/pdf')
   res.setHeader('Content-Disposition', `attachment; filename="${filename}"`)
 
-  const doc = new PDFDocument({ margin: 50, size: 'A4' })
+  doc = new PDFDocument({ margin: 50, size: 'A4' })
   doc.on('error', (err) => {
     console.error('[PDF Error - Contracts]', err)
     if (!res.headersSent) res.status(500).json({ error: 'PDF generation failed.' })
@@ -111,6 +117,13 @@ router.post('/download', (req, res) => {
   y += 24
 
   items.forEach((item, i) => {
+    // Start a new page before a row would overflow; otherwise pdfkit adds a
+    // page for every text() call drawn below the bottom margin.
+    if (y + 22 > doc.page.height - 80) {
+      doc.addPage()
+      doc.rect(0, 0, doc.page.width, doc.page.height).fill(BLACK)
+      y = margin
+    }
     const amt = (parseFloat(item.rate) || 0) * (parseInt(item.qty) || 0)
     doc.rect(margin, y, pageW - margin * 2, 22).fill(i % 2 === 0 ? '#111111' : GRAY_DARK)
     doc.fontSize(9).font('Helvetica').fillColor(WHITE)
@@ -125,6 +138,13 @@ router.post('/download', (req, res) => {
 
   doc.moveTo(margin, y).lineTo(pageW - margin, y).strokeColor(GRAY_MID).lineWidth(1).stroke()
   y += 12
+
+  // Totals, terms and signatures need ~400pt; move them to a fresh page if they won't fit.
+  if (y > doc.page.height - 400) {
+    doc.addPage()
+    doc.rect(0, 0, doc.page.width, doc.page.height).fill(BLACK)
+    y = margin
+  }
 
   // Total
   const totX = pageW - margin - 180
@@ -191,6 +211,8 @@ router.post('/download', (req, res) => {
      .text(clientName || businessName || '', margin + sigW + 48, y + 54)
 
   // Footer
+  // The footer sits inside the bottom margin; drop it so pdfkit doesn't spill onto a blank page.
+  doc.page.margins.bottom = 0
   const footerY = doc.page.height - 36
   doc.moveTo(margin, footerY - 8).lineTo(pageW - margin, footerY - 8).strokeColor(GRAY_MID).lineWidth(0.5).stroke()
   doc.fontSize(8).font('Helvetica').fillColor(GRAY_TEXT)
@@ -202,7 +224,10 @@ router.post('/download', (req, res) => {
 
   } catch (err) {
     console.error('[contracts.js] unhandled error', err)
+    // Detach the PDF stream first so it can never write into a finished response.
+    if (doc) { doc.unpipe(res); doc.destroy() }
     if (!res.headersSent) res.status(500).json({ error: 'Server error generating contract' })
+    else res.destroy()
   }
 })
 

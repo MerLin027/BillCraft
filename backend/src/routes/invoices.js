@@ -1,31 +1,32 @@
 const express = require('express')
 const PDFDocument = require('pdfkit')
+const { DocInputError, text, number, items: readItems, requireBody, safeFilename, MAX_NOTES } = require('../utils/docInput')
 const router = express.Router()
 
 // POST /api/invoices/download
 // Accepts invoice data, streams back a PDF
 router.post('/download', (req, res) => {
-  const {
-    invoiceNumber = 'INV-0001',
-    dateIssued,
-    dateDue,
-    fromName,
-    fromEmail,
-    fromStreet,
-    fromCity,
-    fromZip,
-    toName,
-    toEmail,
-    toCompany,
-    toPhone,
-    toStreet,
-    toCity,
-    toZip,
-    items = [],
-    taxRate = 0,
-    notes = '',
-  } = req.body
+  // Validate every field before any rendering starts: a type error after
+  // doc.pipe(res) would leave a live pipe into an ended response.
+  let invoiceNumber, dateIssued, dateDue, fromName, fromEmail, fromStreet, fromCity, fromZip,
+      toName, toEmail, toCompany, toPhone, toStreet, toCity, toZip, items, taxRate, notes
+  try {
+    const b = requireBody(req)
+    invoiceNumber = text(b, 'invoiceNumber', 'INV-0001', 40)
+    dateIssued = text(b, 'dateIssued');  dateDue  = text(b, 'dateDue')
+    fromName   = text(b, 'fromName');    fromEmail = text(b, 'fromEmail')
+    fromStreet = text(b, 'fromStreet');  fromCity  = text(b, 'fromCity');  fromZip = text(b, 'fromZip')
+    toName     = text(b, 'toName');      toEmail   = text(b, 'toEmail');   toCompany = text(b, 'toCompany')
+    toPhone    = text(b, 'toPhone');     toStreet  = text(b, 'toStreet');  toCity = text(b, 'toCity'); toZip = text(b, 'toZip')
+    items      = readItems(b)
+    taxRate    = number(b, 'taxRate', 0)
+    notes      = text(b, 'notes', '', MAX_NOTES)
+  } catch (err) {
+    if (err instanceof DocInputError) return res.status(400).json({ error: err.message })
+    throw err
+  }
 
+  let doc
   try {
 
   // Compute totals
@@ -38,11 +39,11 @@ router.post('/download', (req, res) => {
   const fmt = (n) => '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2 })
 
   // Set response headers so browser downloads the file
-  const filename = `${invoiceNumber}-${(toCompany || toName || 'invoice').replace(/\s+/g, '_')}.pdf`
+  const filename = safeFilename(`${invoiceNumber}-${toCompany || toName || 'invoice'}`, 'pdf')
   res.setHeader('Content-Type', 'application/pdf')
   res.setHeader('Content-Disposition', `attachment; filename="${filename}"`)
 
-  const doc = new PDFDocument({ margin: 50, size: 'A4' })
+  doc = new PDFDocument({ margin: 50, size: 'A4' })
   doc.on('error', (err) => {
     console.error('[PDF Error - Invoices]', err)
     if (!res.headersSent) res.status(500).json({ error: 'PDF generation failed.' })
@@ -117,8 +118,8 @@ router.post('/download', (req, res) => {
   doc.rect(margin, tableTop, pageW - margin * 2, 26).fill(GRAY_MID)
 
   const colDesc  = margin + 8
-  const colQty   = pageW - margin - 130
-  const colRate  = pageW - margin - 75
+  const colQty   = pageW - margin - 190   // qty   355–395
+  const colRate  = pageW - margin - 140   // rate  405–465 (amount is 477–537)
   const colAmt   = pageW - margin - 8
 
   doc.fontSize(8).font('Helvetica-Bold').fillColor(GREEN)
@@ -130,6 +131,13 @@ router.post('/download', (req, res) => {
   // Table rows
   let rowY = tableTop + 26
   items.forEach((item, i) => {
+    // Start a new page before a row would overflow; otherwise pdfkit adds a
+    // page for every text() call drawn below the bottom margin.
+    if (rowY + 24 > doc.page.height - 80) {
+      doc.addPage()
+      doc.rect(0, 0, doc.page.width, doc.page.height).fill(BLACK)
+      rowY = margin
+    }
     const amt = (parseFloat(item.rate) || 0) * (parseInt(item.qty) || 0)
     const rowBg = i % 2 === 0 ? '#111111' : GRAY_DARK
     doc.rect(margin, rowY, pageW - margin * 2, 24).fill(rowBg)
@@ -151,6 +159,13 @@ router.post('/download', (req, res) => {
   doc.moveTo(margin, rowY).lineTo(pageW - margin, rowY).strokeColor(GRAY_MID).lineWidth(1).stroke()
 
   // ── Totals ──
+  // Totals + notes need room above the footer; move them to a fresh page if they won't fit.
+  if (rowY > doc.page.height - (notes.trim() ? 260 : 160)) {
+    doc.addPage()
+    doc.rect(0, 0, doc.page.width, doc.page.height).fill(BLACK)
+    rowY = margin
+  }
+
   const totalsX = pageW - margin - 180
   let totY = rowY + 16
 
@@ -182,6 +197,8 @@ router.post('/download', (req, res) => {
   }
 
   // ── Footer ──
+  // The footer sits inside the bottom margin; drop it so pdfkit doesn't spill onto a blank page.
+  doc.page.margins.bottom = 0
   const footerY = doc.page.height - 40
   doc.moveTo(margin, footerY - 10).lineTo(pageW - margin, footerY - 10)
      .strokeColor(GRAY_MID).lineWidth(0.5).stroke()
@@ -195,7 +212,10 @@ router.post('/download', (req, res) => {
 
   } catch (err) {
     console.error('[invoices.js] unhandled error', err)
+    // Detach the PDF stream first so it can never write into a finished response.
+    if (doc) { doc.unpipe(res); doc.destroy() }
     if (!res.headersSent) res.status(500).json({ error: 'Server error generating invoice' })
+    else res.destroy()
   }
 })
 

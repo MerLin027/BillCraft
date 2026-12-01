@@ -5,6 +5,8 @@ const {
   LevelFormat, Header, Footer, PageNumber,
 } = require('docx')
 
+const { DocInputError, text, number, items: readItems, requireBody, safeFilename, MAX_NOTES } = require('../utils/docInput')
+
 const router = express.Router()
 
 // ── helpers ────────────────────────────────────────────────────────────────
@@ -59,16 +61,23 @@ const fmt = (n) =>
 
 // ── route ──────────────────────────────────────────────────────────────────
 router.post('/word', async (req, res) => {
-  const {
-    invoiceNumber = 'INV-0001',
-    dateIssued = '',
-    dateDue = '',
-    fromName = '', fromEmail = '', fromStreet = '', fromCity = '', fromZip = '',
-    toName = '', toEmail = '', toCompany = '', toPhone = '', toStreet = '', toCity = '', toZip = '',
-    items = [],
-    taxRate = 0,
-    notes = '',
-  } = req.body
+  let invoiceNumber, dateIssued, dateDue, fromName, fromEmail, fromStreet, fromCity, fromZip,
+      toName, toEmail, toCompany, toPhone, toStreet, toCity, toZip, items, taxRate, notes
+  try {
+    const b = requireBody(req)
+    invoiceNumber = text(b, 'invoiceNumber', 'INV-0001', 40)
+    dateIssued = text(b, 'dateIssued');  dateDue  = text(b, 'dateDue')
+    fromName   = text(b, 'fromName');    fromEmail = text(b, 'fromEmail')
+    fromStreet = text(b, 'fromStreet');  fromCity  = text(b, 'fromCity');  fromZip = text(b, 'fromZip')
+    toName     = text(b, 'toName');      toEmail   = text(b, 'toEmail');   toCompany = text(b, 'toCompany')
+    toPhone    = text(b, 'toPhone');     toStreet  = text(b, 'toStreet');  toCity = text(b, 'toCity'); toZip = text(b, 'toZip')
+    items      = readItems(b)
+    taxRate    = number(b, 'taxRate', 0)
+    notes      = text(b, 'notes', '', MAX_NOTES)
+  } catch (err) {
+    if (err instanceof DocInputError) return res.status(400).json({ error: err.message })
+    throw err
+  }
 
   try {
 
@@ -297,7 +306,7 @@ router.post('/word', async (req, res) => {
   })
 
   const buffer = await Packer.toBuffer(doc)
-  const filename = `${invoiceNumber}-${(toCompany || toName || 'invoice').replace(/\s+/g, '_')}.docx`
+  const filename = safeFilename(`${invoiceNumber}-${toCompany || toName || 'invoice'}`, 'docx')
   res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document')
   res.setHeader('Content-Disposition', `attachment; filename="${filename}"`)
   res.send(buffer)

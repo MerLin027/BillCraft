@@ -4,6 +4,8 @@ const {
   AlignmentType, BorderStyle, WidthType, ShadingType, VerticalAlign, LevelFormat,
 } = require('docx')
 
+const { DocInputError, text, number, bool, items: readItems, requireBody, safeFilename } = require('../utils/docInput')
+
 const router = express.Router()
 
 const DXA = (inches) => Math.round(inches * 1440)
@@ -59,14 +61,26 @@ const fmt = (n) =>
   '$' + Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })
 
 router.post('/word', async (req, res) => {
-  const {
-    contractTitle = 'Freelance Service Agreement',
-    freelancerName = '', freelancerEmail = '', effectiveDate = '',
-    clientName = '', businessName = '', clientPhone = '', businessType = '',
-    items = [],
-    deposit = 50, dueDate = 'Net 30',
-    milestones = false, lateFee = true, ipTransfer = true, portfolio = false,
-  } = req.body
+  let contractTitle, freelancerName, freelancerEmail, effectiveDate, clientName, businessName,
+      clientPhone, businessType, items, deposit, dueDate, milestones, lateFee, ipTransfer, portfolio
+  try {
+    const b = requireBody(req)
+    contractTitle   = text(b, 'contractTitle', 'Freelance Service Agreement', 120)
+    freelancerName  = text(b, 'freelancerName');  freelancerEmail = text(b, 'freelancerEmail')
+    effectiveDate   = text(b, 'effectiveDate');   clientName      = text(b, 'clientName')
+    businessName    = text(b, 'businessName');    clientPhone     = text(b, 'clientPhone')
+    businessType    = text(b, 'businessType')
+    items           = readItems(b)
+    deposit         = Math.min(100, Math.max(0, number(b, 'deposit', 50)))
+    dueDate         = text(b, 'dueDate', 'Net 30', 60)
+    milestones      = bool(b, 'milestones', false)
+    lateFee         = bool(b, 'lateFee', true)
+    ipTransfer      = bool(b, 'ipTransfer', true)
+    portfolio       = bool(b, 'portfolio', false)
+  } catch (err) {
+    if (err instanceof DocInputError) return res.status(400).json({ error: err.message })
+    throw err
+  }
 
   try {
 
@@ -323,7 +337,7 @@ router.post('/word', async (req, res) => {
   })
 
   const buffer = await Packer.toBuffer(doc)
-  const filename = `Contract-${(clientName || businessName || 'client').replace(/\s+/g, '_')}.docx`
+  const filename = safeFilename(`Contract-${clientName || businessName || 'client'}`, 'docx')
   res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document')
   res.setHeader('Content-Disposition', `attachment; filename="${filename}"`)
   res.send(buffer)
