@@ -46,7 +46,7 @@ export default function HomeScreen() {
       {/* Header */}
       <header className="w-full flex items-center justify-between px-6 py-3 md:px-10 border-b border-[#22c55e]/10 bg-[#0a0a0a]/50 backdrop-blur-sm z-50">
         <div className="flex items-center gap-3 text-white">
-          <span className="material-symbols-outlined text-[#22c55e] text-2xl">schedule</span>
+          <span aria-hidden="true" className="material-symbols-outlined text-[#22c55e] text-2xl">schedule</span>
           <div className="font-mono text-lg md:text-xl font-medium tracking-wide text-white">
             <Clock />
           </div>
@@ -54,7 +54,7 @@ export default function HomeScreen() {
         <div className="flex items-center gap-4">
           <button
             onClick={() => navigateWithFade(user ? '/dashboard' : '/login')}
-            className="group relative px-6 py-2 rounded-lg border border-[#22c55e] text-[#22c55e] bg-transparent hover:bg-[#22c55e] hover:text-white transition-all duration-300 ease-in-out font-bold text-sm tracking-wide overflow-hidden"
+            className="group relative px-6 py-2 rounded-lg border border-[#22c55e] text-[#22c55e] bg-transparent hover:bg-[#22c55e] hover:text-white transition duration-300 ease-in-out font-bold text-sm tracking-wide overflow-hidden"
           >
             <span className="relative z-10">{user ? 'Dashboard' : 'Login'}</span>
             <div className="absolute inset-0 bg-[#22c55e]/0 group-hover:bg-[#22c55e]/10 transition-colors duration-300"></div>
@@ -87,38 +87,38 @@ export default function HomeScreen() {
           {/* Contract card */}
           <button
             onClick={() => { setIntendedDestination('/contract-builder'); navigateWithFade('/login') }}
-            className="group flex flex-col items-start p-6 rounded-xl bg-[#171717] border border-white/10 hover:border-[#22c55e] transition-all duration-300 hover:shadow-[0_0_20px_rgba(34,197,94,0.15)] hover:-translate-y-1 text-left relative overflow-hidden"
+            className="group flex flex-col items-start p-6 rounded-xl bg-[#171717] border border-white/10 hover:border-[#22c55e] transition duration-300 hover:shadow-[0_0_20px_rgba(34,197,94,0.15)] hover:-translate-y-1 text-left relative overflow-hidden"
           >
             <div className="absolute top-0 right-0 p-3 opacity-0 group-hover:opacity-100 transition-opacity duration-300 text-[#22c55e]">
-              <span className="material-symbols-outlined">arrow_outward</span>
+              <span aria-hidden="true" className="material-symbols-outlined">arrow_outward</span>
             </div>
             <div className="size-12 rounded-lg bg-[#22c55e]/10 border border-transparent flex items-center justify-center mb-4 group-hover:bg-[#22c55e] group-hover:text-white transition-colors duration-300 text-[#22c55e]">
-              <span className="material-symbols-outlined text-2xl">contract</span>
+              <span aria-hidden="true" className="material-symbols-outlined text-2xl">contract</span>
             </div>
             <h3 className="text-xl font-bold text-white mb-2 group-hover:text-[#22c55e] transition-colors">Generate a Contract</h3>
             <p className="text-slate-400 font-normal text-sm leading-relaxed">Create airtight agreements in seconds. Protect your work and define clear terms.</p>
             <div className="mt-4 flex items-center text-sm font-bold text-white group-hover:text-[#22c55e]">
               <span>Start Drafting</span>
-              <span className="material-symbols-outlined text-sm ml-1 transition-transform group-hover:translate-x-1">chevron_right</span>
+              <span aria-hidden="true" className="material-symbols-outlined text-sm ml-1 transition-transform group-hover:translate-x-1">chevron_right</span>
             </div>
           </button>
 
           {/* Invoice card */}
           <button
             onClick={() => { setIntendedDestination('/invoice-generator'); navigateWithFade('/login') }}
-            className="group flex flex-col items-start p-6 rounded-xl bg-[#171717] border border-white/10 hover:border-[#22c55e] transition-all duration-300 hover:shadow-[0_0_20px_rgba(34,197,94,0.15)] hover:-translate-y-1 text-left relative overflow-hidden"
+            className="group flex flex-col items-start p-6 rounded-xl bg-[#171717] border border-white/10 hover:border-[#22c55e] transition duration-300 hover:shadow-[0_0_20px_rgba(34,197,94,0.15)] hover:-translate-y-1 text-left relative overflow-hidden"
           >
             <div className="absolute top-0 right-0 p-3 opacity-0 group-hover:opacity-100 transition-opacity duration-300 text-[#22c55e]">
-              <span className="material-symbols-outlined">arrow_outward</span>
+              <span aria-hidden="true" className="material-symbols-outlined">arrow_outward</span>
             </div>
             <div className="size-12 rounded-lg bg-[#22c55e]/10 border border-transparent flex items-center justify-center mb-4 group-hover:bg-[#22c55e] group-hover:text-white transition-colors duration-300 text-[#22c55e]">
-              <span className="material-symbols-outlined text-2xl">receipt_long</span>
+              <span aria-hidden="true" className="material-symbols-outlined text-2xl">receipt_long</span>
             </div>
             <h3 className="text-xl font-bold text-white mb-2 group-hover:text-[#22c55e] transition-colors">Build an Invoice</h3>
             <p className="text-slate-400 font-normal text-sm leading-relaxed">Get paid faster with professional invoices. Track payments and manage clients effortlessly.</p>
             <div className="mt-4 flex items-center text-sm font-bold text-white group-hover:text-[#22c55e]">
               <span>Create Invoice</span>
-              <span className="material-symbols-outlined text-sm ml-1 transition-transform group-hover:translate-x-1">chevron_right</span>
+              <span aria-hidden="true" className="material-symbols-outlined text-sm ml-1 transition-transform group-hover:translate-x-1">chevron_right</span>
             </div>
           </button>
         </div>

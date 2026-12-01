@@ -57,8 +57,17 @@ function StatusBadge({ status, options, onChange }) {
       if (btnRef.current?.contains(e.target))  return  // inside trigger button
       setOpen(false)
     }
+    function handleKey(e) {
+      if (e.key === 'Escape') { setOpen(false); btnRef.current?.focus() }
+    }
     document.addEventListener('mousedown', handleMouseDown)
-    return () => document.removeEventListener('mousedown', handleMouseDown)
+    document.addEventListener('keydown', handleKey)
+    // Keyboard users land on the current option
+    dropRef.current?.querySelector('[aria-checked="true"]')?.focus()
+    return () => {
+      document.removeEventListener('mousedown', handleMouseDown)
+      document.removeEventListener('keydown', handleKey)
+    }
   }, [open])
 
   return (
@@ -68,6 +77,9 @@ function StatusBadge({ status, options, onChange }) {
         ref={btnRef}
         type="button"
         onClick={handleOpen}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label={`Status: ${cfg.label}. Change status`}
         className={`
           inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full
           text-xs font-medium cursor-pointer transition-colors
@@ -76,6 +88,7 @@ function StatusBadge({ status, options, onChange }) {
       >
         <span>{cfg.label}</span>
         <span
+          aria-hidden="true"
           className={`material-symbols-outlined leading-none ${textColor}`}
           style={{ fontSize: '12px' }}
         >
@@ -87,6 +100,7 @@ function StatusBadge({ status, options, onChange }) {
       {open && createPortal(
         <div
           ref={dropRef}
+          role="menu"
           style={{ top: dropPos.top, left: dropPos.left }}
           className="fixed z-[9999] min-w-[110px] bg-[#1a1a1a] border border-[#2a2a2a] rounded-lg shadow-xl py-1 overflow-hidden"
         >
@@ -97,8 +111,10 @@ function StatusBadge({ status, options, onChange }) {
               <button
                 key={opt}
                 type="button"
+                role="menuitemradio"
+                aria-checked={opt === status}
                 onMouseDown={e => e.stopPropagation()}   // prevent the doc listener from firing first
-                onClick={() => { onChange(opt); setOpen(false) }}
+                onClick={() => { onChange(opt); setOpen(false); btnRef.current?.focus() }}
                 className={`w-full text-left px-3 py-1.5 text-xs font-medium hover:bg-[#22c55e]/10 transition-colors ${optText} ${
                   opt === status ? 'bg-[#22c55e]/5' : ''
                 }`}
@@ -117,7 +133,7 @@ function StatusBadge({ status, options, onChange }) {
 // ── Main component ────────────────────────────────────────────────────────────
 export default function MyGenerations() {
   const navigate = useNavigate()
-  const { user, generations, updateGenerationStatus, deleteGeneration, sidebarCollapsed } = useApp()
+  const { user, generations, updateGenerationStatus, deleteGeneration } = useApp()
   const [downloadError, setDownloadError] = useState('')
   const [busyDownloadId, setBusyDownloadId] = useState('')
 
@@ -205,15 +221,15 @@ export default function MyGenerations() {
       <Sidebar active="my-generations" />
 
       {/* ── Main ── */}
-      <main className="flex-1 flex flex-col h-full relative bg-[#0a0a0a]" style={{ marginLeft: sidebarCollapsed ? '60px' : '260px', transition: 'margin-left 300ms ease-in-out' }}>
+      <main className="app-main flex-1 flex flex-col h-full relative bg-[#0a0a0a]">
 
         {/* ── Header — exact match to ClientScreen ── */}
         <header className="px-8 pt-10 pb-6 flex flex-col md:flex-row md:items-end justify-between gap-6 bg-[#0a0a0a]/80 backdrop-blur-sm sticky top-0 z-10">
           <div className="flex flex-col gap-2">
-            <h2 className="text-3xl font-bold tracking-tight text-[#f5f5f5]">My Generations</h2>
+            <h1 className="text-3xl font-bold tracking-tight text-[#f5f5f5]">My Generations</h1>
             <p className="text-slate-400">Manage your past invoices and contracts.</p>
             <div className="flex items-center gap-1.5 mt-0.5 text-xs text-[#a3a3a3]">
-              <span className="material-symbols-outlined text-sm">info</span>
+              <span aria-hidden="true" className="material-symbols-outlined text-sm">info</span>
               <span>
                 Auto-update: Status flips to{' '}
                 <span className="text-[#ef4444] font-semibold">Overdue</span>{' '}
@@ -225,10 +241,11 @@ export default function MyGenerations() {
           <div className="flex items-center gap-3 w-full md:w-auto">
             <div className="relative group w-full md:w-80">
               <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                <span className="material-symbols-outlined text-[#a3a3a3] group-focus-within:text-[#22c55e] transition-colors">search</span>
+                <span aria-hidden="true" className="material-symbols-outlined text-[#a3a3a3] group-focus-within:text-[#22c55e] transition-colors">search</span>
               </div>
               <input
-                className="block w-full pl-10 pr-3 py-2.5 border border-[#2a2a2a] rounded-lg leading-5 bg-[#1a1a1a] text-white placeholder-[#a3a3a3] focus:outline-none focus:ring-1 focus:ring-[#22c55e] focus:border-[#22c55e] sm:text-sm transition-all"
+                className="block w-full pl-10 pr-3 py-2.5 border border-[#2a2a2a] rounded-lg leading-5 bg-[#1a1a1a] text-white placeholder-[#a3a3a3] focus:outline-none focus:ring-1 focus:ring-[#22c55e] focus:border-[#22c55e] sm:text-sm transition"
+                aria-label="Search generations"
                 placeholder="Search generations..."
                 type="text"
                 value={search}
@@ -239,7 +256,7 @@ export default function MyGenerations() {
         </header>
         {downloadError && (
           <div className="mx-8 mt-0 mb-2 flex items-center gap-2 bg-[#ef4444]/10 border border-[#ef4444]/30 rounded-lg px-4 py-2.5">
-            <span className="material-symbols-outlined text-[14px] text-[#ef4444]">error</span>
+            <span aria-hidden="true" className="material-symbols-outlined text-[14px] text-[#ef4444]">error</span>
             <p className="text-xs text-[#ef4444] font-medium">{downloadError}</p>
           </div>
         )}
@@ -270,7 +287,7 @@ export default function MyGenerations() {
                     </tr>
                   )}
                   {pagedRows.map((row, i) => (
-                    <tr key={row.id} className="group hover:bg-[#22c55e]/5 transition-colors cursor-pointer">
+                    <tr key={row.id} className="group hover:bg-[#22c55e]/5 transition-colors">
 
                       {/* ID */}
                       <td className="px-6 py-4 font-mono text-[#a3a3a3]">{row.id}</td>
@@ -284,7 +301,7 @@ export default function MyGenerations() {
                       {/* Type */}
                       <td className="px-6 py-4">
                         <div className="flex items-center gap-2">
-                          <span className="material-symbols-outlined text-[#a3a3a3] text-[20px]">
+                          <span aria-hidden="true" className="material-symbols-outlined text-[#a3a3a3] text-[20px]">
                             {row.typeIcon}
                           </span>
                           <span className="text-white font-medium">{row.type}</span>
@@ -321,7 +338,7 @@ export default function MyGenerations() {
                             onClick={() => handleDownload(row, 'pdf')}
                             disabled={busyDownloadId === `${row.id}:pdf`}
                           >
-                            <span className="material-symbols-outlined text-sm">picture_as_pdf</span>
+                            <span aria-hidden="true" className="material-symbols-outlined text-sm">picture_as_pdf</span>
                             {busyDownloadId === `${row.id}:pdf` ? '...' : 'PDF'}
                           </button>
                           <button
@@ -330,7 +347,7 @@ export default function MyGenerations() {
                             onClick={() => handleDownload(row, 'word')}
                             disabled={busyDownloadId === `${row.id}:word`}
                           >
-                            <span className="material-symbols-outlined text-sm">description</span>
+                            <span aria-hidden="true" className="material-symbols-outlined text-sm">description</span>
                             {busyDownloadId === `${row.id}:word` ? '...' : 'Word'}
                           </button>
                         </div>
@@ -350,17 +367,20 @@ export default function MyGenerations() {
               </div>
               <div className="flex items-center gap-2">
                 <button
+                  aria-label="Previous page"
                   disabled={currentPage === 1}
                   onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
-                  className="h-8 w-8 flex items-center justify-center rounded-lg border border-[#2a2a2a] text-[#a3a3a3] hover:bg-[#2a2a2a] hover:text-white transition-colors disabled:opacity-50"
+                  className="size-11 md:size-8 flex items-center justify-center rounded-lg border border-[#2a2a2a] text-[#a3a3a3] hover:bg-[#2a2a2a] hover:text-white transition-colors disabled:opacity-50"
                 >
-                  <span className="material-symbols-outlined text-sm">chevron_left</span>
+                  <span aria-hidden="true" className="material-symbols-outlined text-sm">chevron_left</span>
                 </button>
                 {Array.from({ length: totalPages }, (_, i) => i + 1).map(p => (
                   <button
                     key={p}
                     onClick={() => setCurrentPage(p)}
-                    className={`h-8 w-8 flex items-center justify-center rounded-lg text-sm font-bold ${
+                    aria-label={`Page ${p}`}
+                    aria-current={p === currentPage ? "page" : undefined}
+                    className={`size-11 md:size-8 flex items-center justify-center rounded-lg text-sm font-bold ${
                       p === currentPage
                         ? 'bg-[#22c55e] text-white border border-[#22c55e]'
                         : 'border border-[#2a2a2a] text-[#a3a3a3] hover:bg-[#2a2a2a] hover:text-white transition-colors'
@@ -368,11 +388,12 @@ export default function MyGenerations() {
                   >{p}</button>
                 ))}
                 <button
+                  aria-label="Next page"
                   disabled={currentPage === totalPages}
                   onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
-                  className="h-8 w-8 flex items-center justify-center rounded-lg border border-[#2a2a2a] text-[#a3a3a3] hover:bg-[#2a2a2a] hover:text-white transition-colors disabled:opacity-50"
+                  className="size-11 md:size-8 flex items-center justify-center rounded-lg border border-[#2a2a2a] text-[#a3a3a3] hover:bg-[#2a2a2a] hover:text-white transition-colors disabled:opacity-50"
                 >
-                  <span className="material-symbols-outlined text-sm">chevron_right</span>
+                  <span aria-hidden="true" className="material-symbols-outlined text-sm">chevron_right</span>
                 </button>
               </div>
             </div>

@@ -25,7 +25,7 @@ export default function ServerBanner() {
       style={{ fontFamily: 'Inter, sans-serif' }}
     >
       <div className="flex items-center gap-2.5 text-amber-400 text-sm font-medium">
-        <span className="material-symbols-outlined text-[18px] shrink-0 animate-pulse">
+        <span aria-hidden="true" className="material-symbols-outlined text-[18px] shrink-0 animate-pulse">
           wifi_off
         </span>
         <span>
@@ -44,7 +44,7 @@ export default function ServerBanner() {
         className="shrink-0 text-amber-400/70 hover:text-amber-300 transition-colors"
         aria-label="Dismiss"
       >
-        <span className="material-symbols-outlined text-[18px]">close</span>
+        <span aria-hidden="true" className="material-symbols-outlined text-[18px]">close</span>
       </button>
     </div>
   )

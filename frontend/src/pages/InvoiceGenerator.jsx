@@ -11,7 +11,7 @@ const inputUnderline =
 export default function InvoiceGenerator() {
   const navigate = useNavigate()
   // F-8: added `generations` to fix crash; F-18: `addGeneration` now returns server response
-  const { user, addGeneration, clients, generations, sidebarCollapsed } = useApp()
+  const { user, addGeneration, clients, generations } = useApp()
 
   // F-9 for invoice: only real API clients — no static demo data
   const allClients = clients.map(c => ({
@@ -86,7 +86,7 @@ export default function InvoiceGenerator() {
       fromStreet,
       fromCity,
       fromZip,
-      toName,
+      toName,
       toEmail: clientSearch,
       toCompany,
       toPhone,
@@ -220,7 +220,7 @@ export default function InvoiceGenerator() {
 
   function selectClient(c) {
     setClientSearch(c.email)
-    setToName(c.name)
+    setToName(c.name)
     setToCompany(c.company)
     setToPhone(c.phone)
     setToType(c.type)
@@ -248,36 +248,36 @@ export default function InvoiceGenerator() {
     <div className="bg-[#0a0a0a] text-[#f5f5f5] font-display antialiased min-h-screen flex overflow-hidden">
       <Sidebar active="invoice-generator" />
 
-      <div className="flex-1 flex flex-col h-screen overflow-hidden" style={{ marginLeft: sidebarCollapsed ? '60px' : '260px', transition: 'margin-left 300ms ease-in-out' }}>
+      <div className="app-main flex-1 flex flex-col h-screen overflow-hidden">
 
         {/* ── Header ── */}
         <header className="px-8 pt-10 pb-6 flex flex-col md:flex-row md:items-end justify-between gap-6 bg-[#0a0a0a]/80 backdrop-blur-sm sticky top-0 z-10 shrink-0">
           <div className="flex flex-col gap-2">
-            <h2 className="text-3xl font-bold tracking-tight text-[#f5f5f5]">Invoice Generator</h2>
+            <h1 className="text-3xl font-bold tracking-tight text-[#f5f5f5]">Invoice Generator</h1>
             <p className="text-slate-400">Generate and send professional invoices.</p>
           </div>
-          <div className="flex items-center gap-3 shrink-0">
+          <div className="flex flex-wrap items-center gap-3 shrink-0">
             <button
-              className="flex items-center gap-1.5 rounded-lg h-9 px-3 border border-[#2a2a2a] text-[#a3a3a3] hover:text-white hover:border-[#3a3a3a] text-sm font-medium transition-colors bg-transparent"
+              className="flex items-center gap-1.5 whitespace-nowrap rounded-lg min-h-11 md:min-h-9 px-3 border border-[#2a2a2a] text-[#a3a3a3] hover:text-white hover:border-[#3a3a3a] text-sm font-medium transition-colors bg-transparent"
               onClick={handleSaveDraft}
             >
-              <span className="material-symbols-outlined text-lg">save</span>
+              <span aria-hidden="true" className="material-symbols-outlined text-lg">save</span>
               <span>Save Draft</span>
             </button>
             <button
-              className="flex items-center gap-1.5 rounded-lg h-9 px-5 bg-[#22c55e] text-[#0a0a0a] text-sm font-bold hover:bg-green-400 transition-colors shadow-lg shadow-[#22c55e]/20"
+              className="flex items-center gap-1.5 whitespace-nowrap rounded-lg min-h-11 md:min-h-9 px-4 md:px-5 bg-[#22c55e] text-[#0a0a0a] text-sm font-bold hover:bg-green-400 transition-colors shadow-lg shadow-[#22c55e]/20"
               onClick={handleSaveWord}
               disabled={downloadingWord}
             >
-              <span className="material-symbols-outlined text-lg">description</span>
+              <span aria-hidden="true" className="material-symbols-outlined text-lg">description</span>
               <span>{downloadingWord ? 'Generating…' : 'Save as Word'}</span>
             </button>
             <button
-              className="flex items-center justify-center gap-1.5 rounded-lg h-9 px-5 bg-[#22c55e] text-[#0a0a0a] text-sm font-bold hover:bg-green-400 transition-colors shadow-lg shadow-[#22c55e]/20"
+              className="flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg min-h-11 md:min-h-9 px-4 md:px-5 bg-[#22c55e] text-[#0a0a0a] text-sm font-bold hover:bg-green-400 transition-colors shadow-lg shadow-[#22c55e]/20"
               onClick={handleDownloadPDF}
               disabled={downloading}
             >
-              <span className="material-symbols-outlined text-lg">download</span>
+              <span aria-hidden="true" className="material-symbols-outlined text-lg">download</span>
               <span>{downloading ? 'Generating…' : 'Download as PDF'}</span>
             </button>
           </div>
@@ -286,14 +286,14 @@ export default function InvoiceGenerator() {
           <div className="mx-8 mt-0 mb-2 flex flex-col gap-1 bg-[#ef4444]/10 border border-[#ef4444]/30 rounded-lg px-4 py-2.5">
             {invoiceErrors.map((e, i) => (
               <p key={i} className="text-xs text-[#ef4444] flex items-center gap-1.5">
-                <span className="material-symbols-outlined text-[14px]">error</span>{e}
+                <span aria-hidden="true" className="material-symbols-outlined text-[14px]">error</span>{e}
               </p>
             ))}
           </div>
         )}
         {savedToast && (
           <div className="mx-8 mt-0 mb-2 flex items-center gap-2 bg-[#22c55e]/10 border border-[#22c55e]/30 rounded-lg px-4 py-2.5">
-            <span className="material-symbols-outlined text-[14px] text-[#22c55e]">check_circle</span>
+            <span aria-hidden="true" className="material-symbols-outlined text-[14px] text-[#22c55e]">check_circle</span>
             <p className="text-xs text-[#22c55e] font-medium">Draft saved! Redirecting to My Generations…</p>
           </div>
         )}
@@ -310,11 +310,12 @@ export default function InvoiceGenerator() {
                 <div className="w-full lg:w-auto flex flex-col gap-4 min-w-[300px]">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="flex flex-col gap-1.5">
-                      <label className="text-xs font-bold text-[#888888] uppercase tracking-wider">Invoice #</label>
+                      <label htmlFor="inv-number" className="text-xs font-bold text-[#888888] uppercase tracking-wider">Invoice #</label>
                       <div className="relative">
-                        <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[#888888] material-symbols-outlined text-[18px]">tag</span>
+                        <span aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 text-[#888888] material-symbols-outlined text-[18px]">tag</span>
                         <input
                           className="w-full bg-[#0a0a0a] border border-[#2a2a2a] rounded-lg h-10 pl-9 pr-3 text-[#f5f5f5] font-mono text-sm focus:ring-1 focus:ring-[#22c55e] focus:border-[#22c55e] outline-none"
+                          id="inv-number"
                           type="text"
                           value={invoiceNumber}
                           onChange={e => setInvoiceNumber(e.target.value)}
@@ -322,7 +323,7 @@ export default function InvoiceGenerator() {
                       </div>
                     </div>
                     <div className="flex flex-col gap-1.5">
-                      <label className="text-xs font-bold text-[#888888] uppercase tracking-wider">Status</label>
+                      <span className="text-xs font-bold text-[#888888] uppercase tracking-wider">Status</span>
                       <div className="h-10 flex items-center px-3 rounded-lg bg-yellow-500/10 border border-yellow-500/20 text-yellow-500 text-sm font-bold">
                         <span className="w-2 h-2 rounded-full bg-yellow-500 mr-2 shrink-0" />
                         Pending
@@ -331,18 +332,20 @@ export default function InvoiceGenerator() {
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="flex flex-col gap-1.5">
-                      <label className="text-xs font-bold text-[#888888] uppercase tracking-wider">Date Issued</label>
+                      <label htmlFor="inv-date-issued" className="text-xs font-bold text-[#888888] uppercase tracking-wider">Date Issued</label>
                       <input
                         className="w-full bg-[#1a1a1a] border border-[#2a2a2a] rounded-lg h-10 px-3 text-[#f5f5f5] text-sm focus:ring-1 focus:ring-[#22c55e] focus:border-[#22c55e] outline-none appearance-none [color-scheme:dark]"
+                        id="inv-date-issued"
                         type="date"
                         value={dateIssued}
                         onChange={e => setDateIssued(e.target.value)}
                       />
                     </div>
                     <div className="flex flex-col gap-1.5">
-                      <label className="text-xs font-bold text-[#888888] uppercase tracking-wider">Due Date</label>
+                      <label htmlFor="inv-date-due" className="text-xs font-bold text-[#888888] uppercase tracking-wider">Due Date</label>
                       <input
                         className="w-full bg-[#1a1a1a] border border-[#2a2a2a] rounded-lg h-10 px-3 text-[#f5f5f5] text-sm focus:ring-1 focus:ring-[#22c55e] focus:border-[#22c55e] outline-none appearance-none [color-scheme:dark]"
+                        id="inv-date-due"
                         type="date"
                         value={dateDue}
                         onChange={e => setDateDue(e.target.value)}
@@ -358,16 +361,16 @@ export default function InvoiceGenerator() {
                 {/* Bill From */}
                 <div className="flex flex-col gap-4">
                   <div className="flex items-center gap-2 mb-2">
-                    <span className="material-symbols-outlined text-[#22c55e] text-[20px]">person</span>
+                    <span aria-hidden="true" className="material-symbols-outlined text-[#22c55e] text-[20px]">person</span>
                     <h3 className="text-lg font-bold text-[#f5f5f5]">Bill From</h3>
                   </div>
                   <div className="space-y-3">
-                    <input className={inputUnderline} placeholder="Your Business Name" type="text"  value={fromName}   onChange={e => setFromName(e.target.value)} />
-                    <input className={inputUnderline} placeholder="Email Address"      type="email" value={fromEmail}  onChange={e => setFromEmail(e.target.value)} />
-                    <input className={inputUnderline} placeholder="Street Address"     type="text"  value={fromStreet} onChange={e => setFromStreet(e.target.value)} />
+                    <input className={inputUnderline} aria-label="Your business name" placeholder="Your Business Name" type="text"  value={fromName}   onChange={e => setFromName(e.target.value)} />
+                    <input className={inputUnderline} aria-label="Your email address" placeholder="Email Address"      type="email" value={fromEmail}  onChange={e => setFromEmail(e.target.value)} />
+                    <input className={inputUnderline} aria-label="Your street address" placeholder="Street Address"     type="text"  value={fromStreet} onChange={e => setFromStreet(e.target.value)} />
                     <div className="grid grid-cols-2 gap-4">
-                      <input className={inputUnderline} placeholder="City"     type="text" value={fromCity} onChange={e => setFromCity(e.target.value)} />
-                      <input className={inputUnderline} placeholder="Zip Code" type="text" value={fromZip}  onChange={e => setFromZip(e.target.value)} />
+                      <input className={inputUnderline} aria-label="Your city" placeholder="City"     type="text" value={fromCity} onChange={e => setFromCity(e.target.value)} />
+                      <input className={inputUnderline} aria-label="Your zip code" placeholder="Zip Code" type="text" value={fromZip}  onChange={e => setFromZip(e.target.value)} />
                     </div>
                   </div>
                 </div>
@@ -375,7 +378,7 @@ export default function InvoiceGenerator() {
                 {/* Bill To */}
                 <div className="flex flex-col gap-4">
                   <div className="flex items-center gap-2 mb-2">
-                    <span className="material-symbols-outlined text-[#22c55e] text-[20px]">business</span>
+                    <span aria-hidden="true" className="material-symbols-outlined text-[#22c55e] text-[20px]">business</span>
                     <h3 className="text-lg font-bold text-[#f5f5f5]">Bill To</h3>
                   </div>
                   <div className="space-y-3">
@@ -384,6 +387,7 @@ export default function InvoiceGenerator() {
                     <div className="relative" ref={searchRef}>
                       <input
                         className={inputUnderline}
+                        aria-label="Client email (type to search saved clients)"
                         placeholder="Client Email (Type to search)"
                         type="email"
                         value={clientSearch}
@@ -411,7 +415,7 @@ export default function InvoiceGenerator() {
                             className="border-t border-[#2a2a2a] px-4 py-2 bg-[#2a2a2a]/20 text-xs text-[#888888] rounded-b-lg flex items-center gap-1 cursor-pointer hover:text-[#22c55e] transition-colors"
                             onMouseDown={() => navigate('/clients')}
                           >
-                            <span className="material-symbols-outlined text-[14px]">add</span>
+                            <span aria-hidden="true" className="material-symbols-outlined text-[14px]">add</span>
                             Create new client
                           </div>
                         </div>
@@ -419,16 +423,16 @@ export default function InvoiceGenerator() {
                     </div>
 
                     <div className="pt-2">
-                      <input className={inputUnderline} placeholder="Client Company Name" type="text" value={toCompany} onChange={e => setToCompany(e.target.value)} />
+                      <input className={inputUnderline} aria-label="Client company name" placeholder="Client Company Name" type="text" value={toCompany} onChange={e => setToCompany(e.target.value)} />
                     </div>
                     <div className="grid grid-cols-2 gap-4">
-                      <input className={inputUnderline} placeholder="Client Phone"  type="tel"  value={toPhone} onChange={e => setToPhone(e.target.value)} />
-                      <input className={inputUnderline} placeholder="Business Type" type="text" value={toType}  onChange={e => setToType(e.target.value)} />
+                      <input className={inputUnderline} aria-label="Client phone" placeholder="Client Phone"  type="tel"  value={toPhone} onChange={e => setToPhone(e.target.value)} />
+                      <input className={inputUnderline} aria-label="Client business type" placeholder="Business Type" type="text" value={toType}  onChange={e => setToType(e.target.value)} />
                     </div>
-                    <input className={inputUnderline} placeholder="Street Address" type="text" value={toStreet} onChange={e => setToStreet(e.target.value)} />
+                    <input className={inputUnderline} aria-label="Client street address" placeholder="Street Address" type="text" value={toStreet} onChange={e => setToStreet(e.target.value)} />
                     <div className="grid grid-cols-2 gap-4">
-                      <input className={inputUnderline} placeholder="City"     type="text" value={toCity} onChange={e => setToCity(e.target.value)} />
-                      <input className={inputUnderline} placeholder="Zip Code" type="text" value={toZip}  onChange={e => setToZip(e.target.value)} />
+                      <input className={inputUnderline} aria-label="Client city" placeholder="City"     type="text" value={toCity} onChange={e => setToCity(e.target.value)} />
+                      <input className={inputUnderline} aria-label="Client zip code" placeholder="Zip Code" type="text" value={toZip}  onChange={e => setToZip(e.target.value)} />
                     </div>
                   </div>
                 </div>
@@ -452,6 +456,7 @@ export default function InvoiceGenerator() {
                         <td className="py-3 pl-4">
                           <input
                             className="w-full bg-transparent border-0 p-0 text-[#f5f5f5] placeholder-[#888888] focus:ring-0 outline-none font-medium text-sm"
+                            aria-label={`Item ${i + 1} description`}
                             placeholder="Description of service..."
                             type="text"
                             value={it.desc}
@@ -463,6 +468,7 @@ export default function InvoiceGenerator() {
                             className="w-full bg-transparent border-0 p-0 text-right text-[#888888] focus:ring-0 outline-none font-mono text-sm"
                             type="text"
                             inputMode="decimal"
+                            aria-label={`Item ${i + 1} rate`}
                             placeholder="0.00"
                             value={it.rate}
                             onChange={e => updateItem(i, 'rate', e.target.value)}
@@ -476,6 +482,7 @@ export default function InvoiceGenerator() {
                             className="w-full bg-transparent border-0 p-0 text-right text-[#888888] focus:ring-0 outline-none font-mono text-sm"
                             type="text"
                             inputMode="numeric"
+                            aria-label={`Item ${i + 1} quantity`}
                             placeholder="1"
                             value={it.qty}
                             onChange={e => updateItem(i, 'qty', e.target.value)}
@@ -490,9 +497,10 @@ export default function InvoiceGenerator() {
                         <td className="py-3 pr-4 text-center">
                           <button
                             onClick={() => removeItem(i)}
-                            className="text-[#888888] hover:text-[#ef4444] opacity-0 group-hover:opacity-100 transition-all p-1 rounded"
+                            aria-label={`Remove line item ${i + 1}`}
+                            className="text-[#888888] hover:text-[#ef4444] opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100 transition-opacity size-11 inline-flex items-center justify-center rounded"
                           >
-                            <span className="material-symbols-outlined text-[20px]">delete</span>
+                            <span aria-hidden="true" className="material-symbols-outlined text-[20px]">delete</span>
                           </button>
                         </td>
                       </tr>
@@ -504,7 +512,7 @@ export default function InvoiceGenerator() {
                     onClick={addItem}
                     className="flex items-center gap-2 text-[#22c55e] font-bold text-sm hover:text-green-500 transition-colors"
                   >
-                    <span className="material-symbols-outlined text-[20px]">add_circle</span>
+                    <span aria-hidden="true" className="material-symbols-outlined text-[20px]">add_circle</span>
                     Add Line Item
                   </button>
                 </div>
@@ -515,8 +523,9 @@ export default function InvoiceGenerator() {
 
                 {/* Notes & Terms */}
                 <div className="flex-1">
-                  <label className="block text-sm font-semibold text-[#888888] mb-2">Notes &amp; Terms</label>
+                  <label htmlFor="inv-notes" className="block text-sm font-semibold text-[#888888] mb-2">Notes &amp; Terms</label>
                   <textarea
+                    id="inv-notes"
                     className="w-full bg-[#1a1a1a] border border-[#2a2a2a] rounded-lg p-4 text-sm text-[#f5f5f5] placeholder-[#888888] focus:ring-1 focus:ring-[#22c55e] focus:border-[#22c55e] outline-none resize-none h-32"
                     placeholder="Thank you for your business! Payment is due within 14 days. Please include the invoice number on your check."
                     value={notes}
@@ -538,6 +547,7 @@ export default function InvoiceGenerator() {
                           <input
                             className="w-8 bg-transparent border-0 p-0 text-right text-xs text-[#f5f5f5] focus:ring-0 outline-none"
                             type="number"
+                            aria-label="Tax rate percent"
                             value={taxRate}
                             onChange={e => setTaxRate(e.target.value)}
                           />

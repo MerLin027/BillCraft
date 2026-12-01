@@ -2,6 +2,7 @@ import { useState, useMemo, useRef, useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { useApp } from '../context/AppContext'
 import Sidebar from '../components/Sidebar'
+import useDialog from '../hooks/useDialog'
 import ContractBuilderEditor from './ContractBuilderEditor'
 import { getToken, API_BASE } from '../services/api'
 
@@ -34,8 +35,17 @@ function ContractStatusBadge({ status, onChange }) {
       if (btnRef.current?.contains(e.target))  return
       setOpen(false)
     }
+    function handleKey(e) {
+      if (e.key === 'Escape') { setOpen(false); btnRef.current?.focus() }
+    }
     document.addEventListener('mousedown', handleMouseDown)
-    return () => document.removeEventListener('mousedown', handleMouseDown)
+    document.addEventListener('keydown', handleKey)
+    // Keyboard users land on the current option
+    dropRef.current?.querySelector('[aria-checked="true"]')?.focus()
+    return () => {
+      document.removeEventListener('mousedown', handleMouseDown)
+      document.removeEventListener('keydown', handleKey)
+    }
   }, [open])
 
   return (
@@ -44,15 +54,19 @@ function ContractStatusBadge({ status, onChange }) {
         ref={btnRef}
         type="button"
         onClick={handleOpen}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label={`Status: ${cfg.label}. Change status`}
         className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium cursor-pointer transition-colors ${cfg.pill}`}
       >
         <span>{cfg.label}</span>
-        <span className={`material-symbols-outlined leading-none ${textColor}`} style={{ fontSize: '12px' }}>expand_more</span>
+        <span aria-hidden="true" className={`material-symbols-outlined leading-none ${textColor}`} style={{ fontSize: '12px' }}>expand_more</span>
       </button>
 
       {open && createPortal(
         <div
           ref={dropRef}
+          role="menu"
           style={{ top: dropPos.top, left: dropPos.left }}
           className="fixed z-[9999] min-w-[110px] bg-[#1a1a1a] border border-[#2a2a2a] rounded-lg shadow-xl py-1 overflow-hidden"
         >
@@ -62,11 +76,13 @@ function ContractStatusBadge({ status, onChange }) {
               <button
                 key={opt}
                 type="button"
+                role="menuitemradio"
+                aria-checked={opt === status}
                 onMouseDown={e => e.stopPropagation()}
-                onClick={() => { onChange(opt); setOpen(false) }}
+                onClick={() => { onChange(opt); setOpen(false); btnRef.current?.focus() }}
                 className={`w-full text-left px-3 py-1.5 text-xs font-medium transition-colors hover:bg-[#2a2a2a] flex items-center gap-2 ${oc.text}`}
               >
-                {opt === status && <span className="material-symbols-outlined text-[12px]">check</span>}
+                {opt === status && <span aria-hidden="true" className="material-symbols-outlined text-[12px]">check</span>}
                 {opt !== status && <span className="w-[12px]" />}
                 {oc.label}
               </button>
@@ -80,11 +96,13 @@ function ContractStatusBadge({ status, onChange }) {
 }
 
 export default function ContractGenerator() {
-  const { sidebarCollapsed, generations, updateGeneration, updateGenerationStatus, deleteGeneration } = useApp()
+  const { generations, updateGeneration, updateGenerationStatus, deleteGeneration } = useApp()
 
   const [view,        setView]        = useState('list')
   const [editOpen,    setEditOpen]    = useState(false)
   const [deleteOpen,  setDeleteOpen]  = useState(false)
+  const editDialogRef   = useDialog(editOpen,   () => setEditOpen(false))
+  const deleteDialogRef = useDialog(deleteOpen, () => setDeleteOpen(false))
   const [selectedId,  setSelectedId]  = useState(null)   // MongoDB _id of selected contract
   const [editForm,    setEditForm]    = useState({})
   const [search,      setSearch]      = useState('')
@@ -204,21 +222,22 @@ export default function ContractGenerator() {
       <Sidebar active="contract-builder" />
 
       {/* Main */}
-      <main className="flex-1 flex flex-col h-full bg-[#0a0a0a]" style={{ marginLeft: sidebarCollapsed ? '60px' : '260px', transition: 'margin-left 300ms ease-in-out' }}>
+      <main className="app-main flex-1 flex flex-col h-full bg-[#0a0a0a]">
 
         {/* Header */}
         <header className="px-8 pt-10 pb-6 flex flex-col md:flex-row md:items-end justify-between gap-6 bg-[#0a0a0a]/80 backdrop-blur-sm sticky top-0 z-10">
           <div className="flex flex-col gap-2">
-            <h2 className="text-3xl font-bold tracking-tight text-[#f5f5f5]">Contract Builder</h2>
+            <h1 className="text-3xl font-bold tracking-tight text-[#f5f5f5]">Contract Builder</h1>
             <p className="text-slate-400">Create and manage your client contracts.</p>
           </div>
           <div className="flex items-center gap-3 w-full md:w-auto">
             <div className="relative group w-full md:w-80">
               <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                <span className="material-symbols-outlined text-[#a3a3a3] group-focus-within:text-[#22c55e] transition-colors">search</span>
+                <span aria-hidden="true" className="material-symbols-outlined text-[#a3a3a3] group-focus-within:text-[#22c55e] transition-colors">search</span>
               </div>
               <input
-                className="block w-full pl-10 pr-3 py-2.5 border border-[#2a2a2a] rounded-lg leading-5 bg-[#1a1a1a] text-white placeholder-[#a3a3a3] focus:outline-none focus:ring-1 focus:ring-[#22c55e] focus:border-[#22c55e] sm:text-sm transition-all"
+                className="block w-full pl-10 pr-3 py-2.5 border border-[#2a2a2a] rounded-lg leading-5 bg-[#1a1a1a] text-white placeholder-[#a3a3a3] focus:outline-none focus:ring-1 focus:ring-[#22c55e] focus:border-[#22c55e] sm:text-sm transition"
+                aria-label="Search contracts"
                 placeholder="Search contracts..."
                 type="text"
                 value={search}
@@ -226,10 +245,11 @@ export default function ContractGenerator() {
               />
             </div>
             <button
+              aria-label="New contract"
               onClick={openEditor}
               className="h-11 px-5 rounded-lg bg-[#22c55e] hover:bg-[#16a34a] text-[#0a0a0a] font-bold transition-colors flex items-center gap-2 shadow-[0_0_15px_rgba(34,197,94,0.3)]"
             >
-              <span className="material-symbols-outlined text-xl">add</span>
+              <span aria-hidden="true" className="material-symbols-outlined text-xl">add</span>
               <span className="hidden md:inline">New Contract</span>
             </button>
           </div>
@@ -255,7 +275,7 @@ export default function ContractGenerator() {
                     <tr>
                       <td colSpan={6} className="px-6 py-16 text-center">
                         <div className="flex flex-col items-center gap-3 text-slate-500">
-                          <span className="material-symbols-outlined text-4xl text-slate-600">gavel</span>
+                          <span aria-hidden="true" className="material-symbols-outlined text-4xl text-slate-600">gavel</span>
                           <p className="text-sm font-medium">No contracts yet</p>
                           <p className="text-xs">Click "New Contract" to build your first contract.</p>
                         </div>
@@ -268,7 +288,7 @@ export default function ContractGenerator() {
                       <td className="px-6 py-4">
                         <div className="flex items-center gap-3">
                           <div className="h-9 w-9 rounded-lg bg-[#22c55e]/10 border border-[#22c55e]/20 flex items-center justify-center shrink-0">
-                            <span className="material-symbols-outlined text-[#22c55e] text-[18px]">gavel</span>
+                            <span aria-hidden="true" className="material-symbols-outlined text-[#22c55e] text-[18px]">gavel</span>
                           </div>
                           <div className="font-bold text-white">{c.title}</div>
                         </div>
@@ -312,7 +332,7 @@ export default function ContractGenerator() {
                             onClick={() => handleDownload(c)}
                             disabled={downloading === c._id}
                           >
-                            <span className="material-symbols-outlined text-[14px] text-[#22c55e]">download</span>
+                            <span aria-hidden="true" className="material-symbols-outlined text-[14px] text-[#22c55e]">download</span>
                             <span>{downloading === c._id ? 'Downloading…' : 'Download'}</span>
                           </button>
                         </div>
@@ -331,7 +351,7 @@ export default function ContractGenerator() {
               </div>
               {actionError && (
                 <div className="flex items-center gap-1.5 text-xs text-amber-400">
-                  <span className="material-symbols-outlined text-[14px]">warning</span>
+                  <span aria-hidden="true" className="material-symbols-outlined text-[14px]">warning</span>
                   {actionError}
                 </div>
               )}
@@ -344,33 +364,34 @@ export default function ContractGenerator() {
       {editOpen && (
         <div className="fixed w-full h-full top-0 left-0 flex items-center justify-center z-50">
           <div
+            aria-hidden="true"
             className="absolute w-full h-full bg-black/80 backdrop-blur-sm"
             onClick={() => setEditOpen(false)}
           />
-          <div className="relative bg-[#1a1a1a] w-full md:max-w-lg mx-auto rounded-xl shadow-2xl z-50 overflow-y-auto max-h-[90vh] border border-[#2a2a2a]">
+          <div ref={editDialogRef} role="dialog" aria-modal="true" aria-labelledby="edit-contract-title" tabIndex={-1} className="relative bg-[#1a1a1a] w-[calc(100%-2rem)] md:max-w-lg mx-auto rounded-xl shadow-2xl z-50 overflow-y-auto max-h-[90vh] border border-[#2a2a2a]">
             <div className="flex justify-between items-center py-4 px-6 border-b border-[#2a2a2a]">
-              <p className="text-xl font-bold text-white">Edit Contract</p>
-              <div className="cursor-pointer z-50" onClick={() => setEditOpen(false)}>
-                <span className="material-symbols-outlined text-[#a3a3a3] hover:text-white transition-colors">close</span>
-              </div>
+              <h2 id="edit-contract-title" className="text-xl font-bold text-white">Edit Contract</h2>
+              <button type="button" aria-label="Close dialog" className="z-50 size-11 -mr-2 flex items-center justify-center rounded-lg text-[#a3a3a3] hover:text-white hover:bg-white/5 transition-colors" onClick={() => setEditOpen(false)}>
+                <span aria-hidden="true" className="material-symbols-outlined">close</span>
+              </button>
             </div>
             <div className="px-6 py-6 space-y-4">
               <div>
                 <label className="block text-sm font-semibold text-[#a3a3a3] mb-1.5" htmlFor="edit-title">Contract Title</label>
-                <input className="w-full px-3 py-2.5 rounded-lg border border-[#2a2a2a] bg-[#0a0a0a] text-white focus:outline-none focus:border-[#22c55e] focus:ring-1 focus:ring-[#22c55e] transition-all text-sm" id="edit-title" type="text" value={editForm.title || ''} onChange={e => setEditForm(p => ({ ...p, title: e.target.value }))} />
+                <input className="w-full px-3 py-2.5 rounded-lg border border-[#2a2a2a] bg-[#0a0a0a] text-white focus:outline-none focus:border-[#22c55e] focus:ring-1 focus:ring-[#22c55e] transition text-sm" id="edit-title" type="text" value={editForm.title || ''} onChange={e => setEditForm(p => ({ ...p, title: e.target.value }))} />
               </div>
               <div>
                 <label className="block text-sm font-semibold text-[#a3a3a3] mb-1.5" htmlFor="edit-client">Client Name</label>
-                <input className="w-full px-3 py-2.5 rounded-lg border border-[#2a2a2a] bg-[#0a0a0a] text-white focus:outline-none focus:border-[#22c55e] focus:ring-1 focus:ring-[#22c55e] transition-all text-sm" id="edit-client" type="text" value={editForm.client || ''} onChange={e => setEditForm(p => ({ ...p, client: e.target.value }))} />
+                <input className="w-full px-3 py-2.5 rounded-lg border border-[#2a2a2a] bg-[#0a0a0a] text-white focus:outline-none focus:border-[#22c55e] focus:ring-1 focus:ring-[#22c55e] transition text-sm" id="edit-client" type="text" value={editForm.client || ''} onChange={e => setEditForm(p => ({ ...p, client: e.target.value }))} />
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="block text-sm font-semibold text-[#a3a3a3] mb-1.5" htmlFor="edit-type">Contract Type</label>
-                  <input className="w-full px-3 py-2.5 rounded-lg border border-[#2a2a2a] bg-[#0a0a0a] text-white focus:outline-none focus:border-[#22c55e] focus:ring-1 focus:ring-[#22c55e] transition-all text-sm" id="edit-type" type="text" value={editForm.type || ''} onChange={e => setEditForm(p => ({ ...p, type: e.target.value }))} />
+                  <input className="w-full px-3 py-2.5 rounded-lg border border-[#2a2a2a] bg-[#0a0a0a] text-white focus:outline-none focus:border-[#22c55e] focus:ring-1 focus:ring-[#22c55e] transition text-sm" id="edit-type" type="text" value={editForm.type || ''} onChange={e => setEditForm(p => ({ ...p, type: e.target.value }))} />
                 </div>
                 <div>
                   <label className="block text-sm font-semibold text-[#a3a3a3] mb-1.5" htmlFor="edit-status">Status</label>
-                  <input className="w-full px-3 py-2.5 rounded-lg border border-[#2a2a2a] bg-[#0a0a0a] text-white focus:outline-none focus:border-[#22c55e] focus:ring-1 focus:ring-[#22c55e] transition-all text-sm" id="edit-status" type="text" value={editForm.status || ''} onChange={e => setEditForm(p => ({ ...p, status: e.target.value }))} />
+                  <input className="w-full px-3 py-2.5 rounded-lg border border-[#2a2a2a] bg-[#0a0a0a] text-white focus:outline-none focus:border-[#22c55e] focus:ring-1 focus:ring-[#22c55e] transition text-sm" id="edit-status" type="text" value={editForm.status || ''} onChange={e => setEditForm(p => ({ ...p, status: e.target.value }))} />
                 </div>
               </div>
             </div>
@@ -401,7 +422,7 @@ export default function ContractGenerator() {
                   setEditError('')
                 }}
               >
-                {editLoading && <span className="material-symbols-outlined text-[15px] animate-spin">progress_activity</span>}
+                {editLoading && <span aria-hidden="true" className="material-symbols-outlined text-[15px] animate-spin">progress_activity</span>}
                 {editLoading ? 'Saving…' : 'Save Changes'}
               </button>
             </div>
@@ -413,15 +434,16 @@ export default function ContractGenerator() {
       {deleteOpen && (
         <div className="fixed w-full h-full top-0 left-0 flex items-center justify-center z-50">
           <div
+            aria-hidden="true"
             className="absolute w-full h-full bg-black/80 backdrop-blur-sm"
             onClick={() => setDeleteOpen(false)}
           />
-          <div className="relative bg-[#1a1a1a] w-full md:max-w-md mx-auto rounded-xl shadow-2xl z-50 border border-[#2a2a2a]">
+          <div ref={deleteDialogRef} role="dialog" aria-modal="true" aria-labelledby="delete-contract-title" tabIndex={-1} className="relative bg-[#1a1a1a] w-[calc(100%-2rem)] md:max-w-md mx-auto rounded-xl shadow-2xl z-50 border border-[#2a2a2a]">
             <div className="p-6 text-center">
               <div className="w-14 h-14 rounded-full bg-red-900/20 flex items-center justify-center mx-auto mb-4 border border-red-900/30">
-                <span className="material-symbols-outlined text-3xl text-red-500">warning</span>
+                <span aria-hidden="true" className="material-symbols-outlined text-3xl text-red-500">warning</span>
               </div>
-              <h3 className="text-xl font-bold text-white mb-2">Are you sure?</h3>
+              <h2 id="delete-contract-title" className="text-xl font-bold text-white mb-2">Are you sure?</h2>
               <p className="text-[#a3a3a3] text-sm mb-6">This will permanently delete the contract. This action cannot be undone.</p>
               <div className="flex justify-center gap-3">
                 <button

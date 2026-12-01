@@ -7,7 +7,7 @@ const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:4000'
 
 
 const inputClass =
-  'w-full bg-[#1a1a1a] border border-[#2a2a2a] rounded-lg px-4 py-2.5 text-white focus:ring-2 focus:ring-[#22c55e] focus:border-transparent outline-none transition-all placeholder:text-slate-600 text-sm'
+  'w-full bg-[#1a1a1a] border border-[#2a2a2a] rounded-lg px-4 py-2.5 text-white focus:ring-2 focus:ring-[#22c55e] focus:border-transparent outline-none transition placeholder:text-slate-600 text-sm'
 
 // ── Fully-themed custom select (native <select> can't be reliably dark-styled) ─
 function CustomSelect({ value, onChange, options, placeholder = 'Select...' }) {
@@ -34,7 +34,7 @@ function CustomSelect({ value, onChange, options, placeholder = 'Select...' }) {
         <span className={value ? 'text-white' : 'text-slate-600'}>
           {value ? selectedLabel : placeholder}
         </span>
-        <span className="material-symbols-outlined text-slate-500 text-base shrink-0"
+        <span aria-hidden="true" className="material-symbols-outlined text-slate-500 text-base shrink-0"
           style={{ fontSize: '18px' }}>
           {open ? 'expand_less' : 'expand_more'}
         </span>
@@ -61,13 +61,13 @@ function CustomSelect({ value, onChange, options, placeholder = 'Select...' }) {
 
 const sectionLabel = (icon, text) => (
   <div className="flex items-center gap-2 text-[#22c55e] font-bold uppercase text-xs tracking-wider">
-    <span className="material-symbols-outlined text-lg">{icon}</span>
+    <span aria-hidden="true" className="material-symbols-outlined text-lg">{icon}</span>
     {text}
   </div>
 )
 
 export default function ContractBuilderEditor({ onBack }) {
-  const { sidebarCollapsed, addGeneration, clients, user } = useApp()
+  const { addGeneration, clients, user } = useApp()
   // F-9: only real API clients — no static demo data
   const allClients = clients.map(c => ({
     name: c.name || '', email: c.email || '',
@@ -251,7 +251,7 @@ export default function ContractBuilderEditor({ onBack }) {
   const Toggle = ({ checked, onChange }) => (
     <label className="relative inline-flex items-center cursor-pointer">
       <input type="checkbox" className="sr-only peer" checked={checked} onChange={e => onChange(e.target.checked)} />
-      <div className="w-11 h-6 bg-[#0a0a0a] peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#22c55e]" />
+      <div className="w-11 h-6 bg-[#0a0a0a] peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition peer-checked:bg-[#22c55e]" />
     </label>
   )
 
@@ -262,7 +262,7 @@ export default function ContractBuilderEditor({ onBack }) {
 
       <Sidebar active="contract-builder" />
 
-      <div className="flex-1 flex flex-col h-screen overflow-hidden" style={{ marginLeft: sidebarCollapsed ? '60px' : '260px', transition: 'margin-left 300ms ease-in-out' }}>
+      <div className="app-main flex-1 flex flex-col h-screen overflow-hidden">
 
         {/* Top bar */}
         <header className="px-8 pt-10 pb-6 flex flex-col md:flex-row md:items-end justify-between gap-6 bg-[#0a0a0a]/80 backdrop-blur-sm sticky top-0 z-20 shrink-0">
@@ -271,10 +271,10 @@ export default function ContractBuilderEditor({ onBack }) {
               onClick={onBack}
               className="flex items-center gap-1.5 text-[#a3a3a3] hover:text-[#22c55e] transition-colors w-fit text-sm"
             >
-              <span className="material-symbols-outlined text-base">arrow_back</span>
+              <span aria-hidden="true" className="material-symbols-outlined text-base">arrow_back</span>
               <span>Contracts</span>
             </button>
-            <h2 className="text-3xl font-bold tracking-tight text-[#f5f5f5]">New Contract</h2>
+            <h1 className="text-3xl font-bold tracking-tight text-[#f5f5f5]">New Contract</h1>
             <div className="flex items-center gap-2">
               <span className="text-slate-400 text-sm">Draft your agreement and preview it live.</span>
               <span className="text-xs font-medium bg-amber-900/30 text-amber-400 border border-amber-800 px-2 py-0.5 rounded">
@@ -288,7 +288,7 @@ export default function ContractBuilderEditor({ onBack }) {
               title={previewOpen ? 'Hide preview' : 'Show preview'}
               className="hidden xl:flex items-center gap-1.5 rounded-lg h-9 px-3 border border-[#2a2a2a] text-[#a3a3a3] hover:text-white hover:border-[#3a3a3a] text-sm font-medium transition-colors bg-transparent"
             >
-              <span className="material-symbols-outlined text-lg">{previewOpen ? 'visibility_off' : 'visibility'}</span>
+              <span aria-hidden="true" className="material-symbols-outlined text-lg">{previewOpen ? 'visibility_off' : 'visibility'}</span>
               <span className="text-xs">{previewOpen ? 'Hide Preview' : 'Show Preview'}</span>
             </button>
             <button
@@ -301,7 +301,7 @@ export default function ContractBuilderEditor({ onBack }) {
         </header>
         {savedToast && (
           <div className="mx-8 mt-0 mb-2 flex items-center gap-2 bg-[#22c55e]/10 border border-[#22c55e]/30 rounded-lg px-4 py-2.5">
-            <span className="material-symbols-outlined text-[14px] text-[#22c55e]">check_circle</span>
+            <span aria-hidden="true" className="material-symbols-outlined text-[14px] text-[#22c55e]">check_circle</span>
             <p className="text-xs text-[#22c55e] font-medium">Contract draft saved in My Generations.</p>
           </div>
         )}
@@ -357,7 +357,7 @@ export default function ContractBuilderEditor({ onBack }) {
                             onFocus={() => setShowDropdown(true)}
                           />
                           <div className="absolute right-3 top-2.5 text-slate-500 pointer-events-none">
-                            <span className="material-symbols-outlined text-lg">search</span>
+                            <span aria-hidden="true" className="material-symbols-outlined text-lg">search</span>
                           </div>
                           {showDropdown && (
                             <div className="absolute top-full left-0 w-full mt-1 bg-[#1a1a1a] border border-[#2a2a2a] rounded-lg shadow-xl z-50 max-h-48 overflow-y-auto">
@@ -374,7 +374,7 @@ export default function ContractBuilderEditor({ onBack }) {
                                     <span className="text-sm font-medium text-white group-hover/item:text-[#22c55e] transition-colors">{c.name}</span>
                                     <span className="text-xs text-slate-400">{c.email}</span>
                                   </div>
-                                  <span className="material-symbols-outlined text-[#22c55e] text-sm opacity-0 -translate-x-2 group-hover/item:opacity-100 group-hover/item:translate-x-0 transition-all duration-200">check_circle</span>
+                                  <span aria-hidden="true" className="material-symbols-outlined text-[#22c55e] text-sm opacity-0 -translate-x-2 group-hover/item:opacity-100 group-hover/item:translate-x-0 transition duration-200">check_circle</span>
                                 </button>
                               ))}
                             </div>
@@ -420,7 +420,7 @@ export default function ContractBuilderEditor({ onBack }) {
                   <div className="flex items-center justify-between px-5 py-3.5 border-b border-[#2a2a2a]">
                     {sectionLabel('list_alt', 'Scope of Work')}
                     <button onClick={addItem} className="text-xs font-bold text-[#22c55e] hover:text-green-400 flex items-center gap-1 transition-colors">
-                      <span className="material-symbols-outlined text-sm">add</span> Add Item
+                      <span aria-hidden="true" className="material-symbols-outlined text-sm">add</span> Add Item
                     </button>
                   </div>
                   <table className="w-full text-left text-sm">
@@ -467,9 +467,10 @@ export default function ContractBuilderEditor({ onBack }) {
                           <td className="px-3 py-3 text-center">
                             <button
                               onClick={() => removeItem(i)}
-                              className="text-slate-600 hover:text-red-400 opacity-0 group-hover:opacity-100 transition-all"
+                              aria-label={`Remove line item ${i + 1}`}
+                              className="text-slate-600 hover:text-red-400 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100 transition-opacity size-11 inline-flex items-center justify-center rounded"
                             >
-                              <span className="material-symbols-outlined text-base">delete</span>
+                              <span aria-hidden="true" className="material-symbols-outlined text-base">delete</span>
                             </button>
                           </td>
                         </tr>
@@ -564,18 +565,18 @@ export default function ContractBuilderEditor({ onBack }) {
                   onClick={handleSaveWord}
                   disabled={downloadingWord}
                 >
-                  <span className="material-symbols-outlined text-base">description</span>
+                  <span aria-hidden="true" className="material-symbols-outlined text-base">description</span>
                   {downloadingWord ? 'Generating…' : 'Word'}
                 </button>
                 {contractError && (
                   <span className="text-xs text-red-400">{contractError}</span>
                 )}
                 <button
-                  className="flex items-center gap-2 rounded-lg h-9 px-5 bg-[#22c55e] text-[#0a0a0a] text-sm font-bold hover:bg-green-400 shadow-lg shadow-[#22c55e]/20 transition-all active:scale-95 disabled:opacity-60"
+                  className="flex items-center gap-2 rounded-lg h-9 px-5 bg-[#22c55e] text-[#0a0a0a] text-sm font-bold hover:bg-green-400 shadow-lg shadow-[#22c55e]/20 transition active:scale-95 disabled:opacity-60"
                   onClick={handleDownloadPDF}
                   disabled={downloading}
                 >
-                  <span className="material-symbols-outlined text-base">download</span>
+                  <span aria-hidden="true" className="material-symbols-outlined text-base">download</span>
                   {downloading ? 'Generating…' : 'Download PDF'}
                 </button>
               </div>
@@ -585,7 +586,7 @@ export default function ContractBuilderEditor({ onBack }) {
 
           {/* ── Right: Live Preview ── */}
           <section
-            className="hidden xl:flex overflow-hidden bg-[#0c1610] items-center justify-center relative transition-all duration-300 ease-in-out"
+            className="hidden xl:flex overflow-hidden bg-[#0c1610] items-center justify-center relative transition-[width,padding] duration-300 ease-in-out"
             style={{ width: previewOpen ? '50%' : '0', padding: previewOpen ? '2rem' : '0' }}
           >
             <div className="absolute top-6 right-6 z-10 bg-[#111111]/80 backdrop-blur rounded-full px-4 py-2 border border-[#2a2a2a] flex items-center gap-2 shadow-none">
@@ -601,7 +602,7 @@ export default function ContractBuilderEditor({ onBack }) {
                 {/* Header */}
                 <div className="flex justify-between items-start border-b-2 border-zinc-700 pb-6 mb-8">
                   <div>
-                    <h1 className="text-2xl font-bold text-white mb-1">CONTRACT AGREEMENT</h1>
+                    <h2 className="text-2xl font-bold text-white mb-1">CONTRACT AGREEMENT</h2>
                     <p className="text-zinc-500 font-mono">#CNT-2023-089</p>
                   </div>
                   <div className="text-right">

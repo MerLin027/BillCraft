@@ -33,6 +33,44 @@ input:-webkit-autofill:active{
   font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
 }
 
+/* App pages beside the sidebar. Mobile: full width under the 56px top bar.
+   md+: offset by the sidebar width that Sidebar.jsx publishes as --sidebar-w. */
+.app-main {
+  margin-left: 0;
+  padding-top: calc(3.5rem + env(safe-area-inset-top));
+  min-width: 0;
+}
+@media (min-width: 768px) {
+  .app-main {
+    margin-left: var(--sidebar-w, 260px);
+    padding-top: 0;
+    transition: margin-left 300ms ease-in-out;
+  }
+}
+
+/* Visible, on-brand keyboard focus for everything interactive. */
+:focus-visible {
+  outline: 2px solid #22c55e;
+  outline-offset: 2px;
+}
+
+/* iOS zooms into inputs below 16px; keep form text at 16px on phones. */
+@media (max-width: 767px) {
+  input, select, textarea {
+    font-size: 16px !important;
+  }
+}
+
+/* Respect the OS "reduce motion" setting everywhere. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }

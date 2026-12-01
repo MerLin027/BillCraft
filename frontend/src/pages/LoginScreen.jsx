@@ -78,7 +78,7 @@ export default function LoginScreen() {
   }
 
   return (
-    <div className="bg-[#0a0a0a] h-screen overflow-hidden">
+    <main className="bg-[#0a0a0a] h-dvh overflow-y-auto">
       <div
         className="text-[#f5f5f5] font-display h-full flex flex-col antialiased"
       >
@@ -88,7 +88,10 @@ export default function LoginScreen() {
         <div className="relative hidden lg:flex w-full lg:w-[45%] xl:w-[40%] flex-col justify-between p-8 xl:p-12 overflow-hidden bg-[#1a1a1a] border-r border-[#2a2a2a]">
           <div className="absolute inset-0 z-0">
             <img
-              alt="Majestic snowy mountain peaks at twilight"
+              alt=""
+              width="1200"
+              height="1600"
+              decoding="async"
               className="h-full w-full object-cover opacity-80"
               src="https://lh3.googleusercontent.com/aida-public/AB6AXuAOIDLLXYr9-5uZ8dlKloDPbJlDU8EYgN1fZXVdlLap0SuP_hnELA1Iv1JrbAx93-tOQIqmnAm0YxSki2bxTsx2-ClcDp-CJ_ytEvtsnDsWQOhKwiggJIQLp6d8X1pg2kM1__AVrJp2aqF4nSOZTXD1ioYRikwk04q_zjkGebFZPG1BwGg8Cl8_jKZsiURPxK5uCWFAKJdD_H6oEQSGqmY7PEGdkfhk_8fIQBQeio4Xn8FsF0pLVI-ysXPSbJA3eX_gFq0TSvjtdu0"
             />
@@ -99,18 +102,20 @@ export default function LoginScreen() {
           {/* Panel header — logo from SplashScreen.jsx, scaled down */}
           <div className="relative z-10 text-left">
             <div className="absolute -inset-6 bg-[#22c55e]/10 rounded-full blur-2xl opacity-30 pointer-events-none" />
-            <h1
+            <button
+              type="button"
+              aria-label="BillCraft home"
               className="font-cursive text-3xl text-[#22c55e] tracking-wide relative z-10 drop-shadow-sm cursor-pointer hover:opacity-80 transition-opacity duration-200"
               onClick={() => navigateWithFade('/home')}
             >
               BillCraft
-            </h1>
+            </button>
           </div>
 
           {/* Panel quote */}
           <div className="relative z-10 mt-auto max-w-md">
             <div className="mb-6">
-              <span className="material-symbols-outlined text-[#22c55e] text-4xl">format_quote</span>
+              <span aria-hidden="true" className="material-symbols-outlined text-[#22c55e] text-4xl">format_quote</span>
             </div>
             <blockquote className="text-2xl font-medium text-white leading-relaxed mb-4">
               "Freelancing, simplified. Manage your contracts and invoices with absolute confidence."
@@ -140,7 +145,7 @@ export default function LoginScreen() {
           {/* Mobile logo — hidden on desktop */}
           <div className="lg:hidden w-full flex justify-center mb-8">
             <div className="flex items-center gap-2">
-              <span className="material-symbols-outlined text-[#22c55e] text-3xl">receipt_long</span>
+              <span aria-hidden="true" className="material-symbols-outlined text-[#22c55e] text-3xl">receipt_long</span>
               <span className="text-2xl font-bold text-[#f5f5f5]">BillCraft</span>
             </div>
           </div>
@@ -164,7 +169,7 @@ export default function LoginScreen() {
                     ? 'bg-amber-500/10 border-amber-500/30 text-amber-400'
                     : 'bg-[#ef4444]/10 border-[#ef4444]/30 text-[#ef4444]'
                 }`}>
-                  <span className="material-symbols-outlined text-[15px] mt-0.5 shrink-0">
+                  <span aria-hidden="true" className="material-symbols-outlined text-[15px] mt-0.5 shrink-0">
                     {isNetworkError ? 'wifi_off' : 'error'}
                   </span>
                   <span>{authError}</span>
@@ -176,7 +181,7 @@ export default function LoginScreen() {
                 <label className="text-sm font-semibold text-[#f5f5f5]" htmlFor="email">Email Address</label>
                 <div className="relative">
                   <input
-                    className={`w-full h-12 px-4 bg-[#0a0a0a] border rounded-lg text-[#f5f5f5] placeholder-[#a3a3a3]/50 focus:outline-none focus:ring-2 transition-all duration-200 ${errors.email ? 'border-[#ef4444] focus:ring-[#ef4444]/30 focus:border-[#ef4444]' : 'border-[#2a2a2a] focus:ring-[#22c55e]/50 focus:border-[#22c55e]'}`}
+                    className={`w-full h-12 px-4 bg-[#0a0a0a] border rounded-lg text-[#f5f5f5] placeholder-[#a3a3a3]/50 focus:outline-none focus:ring-2 transition duration-200 ${errors.email ? 'border-[#ef4444] focus:ring-[#ef4444]/30 focus:border-[#ef4444]' : 'border-[#2a2a2a] focus:ring-[#22c55e]/50 focus:border-[#22c55e]'}`}
                     id="email"
                     placeholder="name@example.com"
                     type="email"
@@ -184,7 +189,7 @@ export default function LoginScreen() {
                     onChange={e => { setEmail(e.target.value); setErrors(p => ({ ...p, email: undefined })) }}
                   />
                   <div className="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none text-[#a3a3a3]">
-                    <span className="material-symbols-outlined text-[20px]">mail</span>
+                    <span aria-hidden="true" className="material-symbols-outlined text-[20px]">mail</span>
                   </div>
                 </div>
                 {errors.email && <p className="text-xs text-[#ef4444] mt-1">{errors.email}</p>}
@@ -203,7 +208,7 @@ export default function LoginScreen() {
                 </div>
                 <div className="relative group">
                   <input
-                    className={`w-full h-12 px-4 bg-[#0a0a0a] border rounded-lg text-[#f5f5f5] placeholder-[#a3a3a3]/50 focus:outline-none focus:ring-2 transition-all duration-200 ${errors.password ? 'border-[#ef4444] focus:ring-[#ef4444]/30 focus:border-[#ef4444]' : 'border-[#2a2a2a] focus:ring-[#22c55e]/50 focus:border-[#22c55e]'}`}
+                    className={`w-full h-12 px-4 bg-[#0a0a0a] border rounded-lg text-[#f5f5f5] placeholder-[#a3a3a3]/50 focus:outline-none focus:ring-2 transition duration-200 ${errors.password ? 'border-[#ef4444] focus:ring-[#ef4444]/30 focus:border-[#ef4444]' : 'border-[#2a2a2a] focus:ring-[#22c55e]/50 focus:border-[#22c55e]'}`}
                     id="password"
                     placeholder="Enter your password"
                     type={showPassword ? 'text' : 'password'}
@@ -213,9 +218,11 @@ export default function LoginScreen() {
                   <button
                     type="button"
                     onClick={() => setShowPassword(v => !v)}
-                    className="absolute inset-y-0 right-0 flex items-center pr-3 cursor-pointer text-[#a3a3a3] hover:text-[#f5f5f5]"
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    aria-pressed={showPassword}
+                    className="absolute inset-y-0 right-0 w-11 flex items-center justify-center cursor-pointer text-[#a3a3a3] hover:text-[#f5f5f5]"
                   >
-                    <span className="material-symbols-outlined text-[20px]">
+                    <span aria-hidden="true" className="material-symbols-outlined text-[20px]">
                       {showPassword ? 'visibility' : 'visibility_off'}
                     </span>
                   </button>
@@ -235,11 +242,11 @@ export default function LoginScreen() {
               <button
                 type="submit"
                 disabled={isLoading}
-                className="flex items-center justify-center gap-2 w-full h-12 mt-2 rounded-lg bg-[#22c55e] text-white font-bold text-base hover:bg-[#22c55e]/90 focus:ring-4 focus:ring-[#22c55e]/30 transition-all duration-200 shadow-lg shadow-[#22c55e]/20 disabled:opacity-70 disabled:cursor-not-allowed"
+                className="flex items-center justify-center gap-2 w-full h-12 mt-2 rounded-lg bg-[#22c55e] text-white font-bold text-base hover:bg-[#22c55e]/90 focus:ring-4 focus:ring-[#22c55e]/30 transition duration-200 shadow-lg shadow-[#22c55e]/20 disabled:opacity-70 disabled:cursor-not-allowed"
               >
                 {isLoading ? (
                   <>
-                    <span className="material-symbols-outlined text-[18px] animate-spin">progress_activity</span>
+                    <span aria-hidden="true" className="material-symbols-outlined text-[18px] animate-spin">progress_activity</span>
                     Signing in…
                   </>
                 ) : 'Log In'}
@@ -288,7 +295,7 @@ export default function LoginScreen() {
               <button
                 type="button"
                 onClick={() => navigateWithFade('/signup')}
-                className="text-[#22c55e] hover:text-[#22c55e]/80 font-bold ml-1 transition-colors"
+                className="inline-flex items-center min-h-11 px-1 text-[#22c55e] hover:text-[#22c55e]/80 font-bold ml-1 transition-colors"
               >
                 Sign Up
               </button>
@@ -300,6 +307,6 @@ export default function LoginScreen() {
 
       </div>
       </div>
-    </div>
+    </main>
   )
 }

@@ -33,7 +33,7 @@ const STATUS_STYLES = {
 
 export default function Dashboard() {
   const navigate = useNavigate()
-  const { user, clients, generations, sidebarCollapsed } = useApp()
+  const { user, clients, generations } = useApp()
 
   const [dateStr, setDateStr] = useState('')
 
@@ -104,32 +104,32 @@ export default function Dashboard() {
       <Sidebar active="dashboard" />
 
       {/* ── Main content ── */}
-      <main className="flex-1 h-screen overflow-y-auto no-scrollbar bg-[#0a0a0a] relative" style={{ marginLeft: sidebarCollapsed ? '60px' : '260px', transition: 'margin-left 300ms ease-in-out' }}>
+      <main className="app-main flex-1 h-screen overflow-y-auto no-scrollbar bg-[#0a0a0a] relative">
         <div className="max-w-7xl mx-auto p-8 flex flex-col gap-8">
 
           {/* Header */}
           <header className="flex flex-col md:flex-row md:items-end justify-between gap-6">
             <div className="flex flex-col gap-2">
               <div className="flex items-center gap-2 text-slate-500 text-sm font-medium mb-1">
-                <span className="material-symbols-outlined text-lg">calendar_today</span>
+                <span aria-hidden="true" className="material-symbols-outlined text-lg">calendar_today</span>
                 <span>{dateStr}</span>
               </div>
-              <h2 className="text-3xl font-bold tracking-tight text-[#f5f5f5]">Welcome back, {displayName} 👋</h2>
+              <h1 className="text-3xl font-bold tracking-tight text-[#f5f5f5]">Welcome back, {displayName} 👋</h1>
               <p className="text-slate-400">Here's what's happening with your projects today.</p>
             </div>
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3">
               <button
                 onClick={() => navigate('/clients')}
-                className="h-11 px-5 rounded-lg border border-[#27272a] bg-[#1a1a1a] text-slate-300 font-medium hover:bg-white/5 hover:text-white transition-colors flex items-center gap-2"
+                className="h-11 px-5 whitespace-nowrap rounded-lg border border-[#27272a] bg-[#1a1a1a] text-slate-300 font-medium hover:bg-white/5 hover:text-white transition-colors flex items-center gap-2"
               >
-                <span className="material-symbols-outlined text-[20px]">add</span>
+                <span aria-hidden="true" className="material-symbols-outlined text-[20px]">add</span>
                 <span>Add Client</span>
               </button>
               <button
                 onClick={() => navigate('/invoice-generator')}
-                className="h-11 px-5 rounded-lg bg-[#22c55e] hover:bg-[#16a34a] text-[#0a0a0a] font-bold transition-colors flex items-center gap-2 shadow-[0_0_15px_rgba(34,197,94,0.3)]"
+                className="h-11 px-5 whitespace-nowrap rounded-lg bg-[#22c55e] hover:bg-[#16a34a] text-[#0a0a0a] font-bold transition-colors flex items-center gap-2 shadow-[0_0_15px_rgba(34,197,94,0.3)]"
               >
-                <span className="material-symbols-outlined text-[20px]">bolt</span>
+                <span aria-hidden="true" className="material-symbols-outlined text-[20px]">bolt</span>
                 <span>New Invoice</span>
               </button>
             </div>
@@ -139,10 +139,10 @@ export default function Dashboard() {
           <section className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
 
             {/* Total Clients */}
-            <div className="bg-[#1a1a1a] border border-[#27272a] p-5 rounded-xl flex flex-col gap-4 relative overflow-hidden group hover:border-[#27272a]/80 transition-all shadow-none">
+            <div className="bg-[#1a1a1a] border border-[#27272a] p-5 rounded-xl flex flex-col gap-4 relative overflow-hidden group hover:border-[#27272a]/80 transition shadow-none">
               <div className="flex items-start justify-between">
                 <div className="p-2.5 rounded-lg bg-[#111111] border border-[#27272a] text-slate-400">
-                  <span className="material-symbols-outlined">group</span>
+                  <span aria-hidden="true" className="material-symbols-outlined">group</span>
                 </div>
               </div>
               <div>
@@ -153,10 +153,10 @@ export default function Dashboard() {
             </div>
 
             {/* Total Invoices */}
-            <div className="bg-[#1a1a1a] border border-[#27272a] p-5 rounded-xl flex flex-col gap-4 relative overflow-hidden group hover:border-[#27272a]/80 transition-all shadow-none">
+            <div className="bg-[#1a1a1a] border border-[#27272a] p-5 rounded-xl flex flex-col gap-4 relative overflow-hidden group hover:border-[#27272a]/80 transition shadow-none">
               <div className="flex items-start justify-between">
                 <div className="p-2.5 rounded-lg bg-[#111111] border border-[#27272a] text-slate-400">
-                  <span className="material-symbols-outlined">receipt_long</span>
+                  <span aria-hidden="true" className="material-symbols-outlined">receipt_long</span>
                 </div>
               </div>
               <div>
@@ -167,10 +167,10 @@ export default function Dashboard() {
             </div>
 
             {/* Active Contracts */}
-            <div className="bg-[#1a1a1a] border border-[#27272a] p-5 rounded-xl flex flex-col gap-4 relative overflow-hidden group hover:border-[#27272a]/80 transition-all shadow-none">
+            <div className="bg-[#1a1a1a] border border-[#27272a] p-5 rounded-xl flex flex-col gap-4 relative overflow-hidden group hover:border-[#27272a]/80 transition shadow-none">
               <div className="flex items-start justify-between">
                 <div className="p-2.5 rounded-lg bg-[#111111] border border-[#27272a] text-slate-400">
-                  <span className="material-symbols-outlined">contract</span>
+                  <span aria-hidden="true" className="material-symbols-outlined">contract</span>
                 </div>
               </div>
               <div>
@@ -181,11 +181,11 @@ export default function Dashboard() {
             </div>
 
             {/* Pending Payments */}
-            <div className="bg-[#1a1a1a] border border-[#27272a] p-5 rounded-xl flex flex-col gap-4 relative overflow-hidden group hover:border-[#22c55e]/30 transition-all shadow-none">
+            <div className="bg-[#1a1a1a] border border-[#27272a] p-5 rounded-xl flex flex-col gap-4 relative overflow-hidden group hover:border-[#22c55e]/30 transition shadow-none">
               <div className="absolute inset-0 bg-gradient-to-br from-[#22c55e]/5 to-transparent pointer-events-none"></div>
               <div className="flex items-start justify-between relative z-10">
                 <div className="p-2.5 rounded-lg bg-[#22c55e]/10 border border-[#22c55e]/20 text-[#22c55e]">
-                  <span className="material-symbols-outlined">payments</span>
+                  <span aria-hidden="true" className="material-symbols-outlined">payments</span>
                 </div>
               </div>
               <div className="relative z-10">
@@ -207,7 +207,7 @@ export default function Dashboard() {
                 className="text-sm font-medium text-[#22c55e] hover:text-[#16a34a] flex items-center gap-1 transition-colors"
               >
                 View all
-                <span className="material-symbols-outlined text-[16px]">arrow_forward</span>
+                <span aria-hidden="true" className="material-symbols-outlined text-[16px]">arrow_forward</span>
               </button>
             </div>
 
@@ -229,7 +229,7 @@ export default function Dashboard() {
                       <tr>
                         <td colSpan={6} className="px-6 py-16 text-center">
                           <div className="flex flex-col items-center gap-3 text-slate-500">
-                            <span className="material-symbols-outlined text-4xl text-slate-600">receipt_long</span>
+                            <span aria-hidden="true" className="material-symbols-outlined text-4xl text-slate-600">receipt_long</span>
                             <p className="text-sm font-medium">No activity yet</p>
                             <p className="text-xs">Generate your first invoice or contract to see it here.</p>
                           </div>
@@ -259,8 +259,8 @@ export default function Dashboard() {
                           </div>
                         </td>
                         <td className="px-6 py-4 text-right">
-                          <button onClick={() => navigate('/my-generations')} className="text-slate-500 hover:text-[#22c55e] p-1 rounded-md hover:bg-[#22c55e]/10 transition-colors" title="View details">
-                            <span className="material-symbols-outlined text-[20px]">arrow_forward</span>
+                          <button onClick={() => navigate('/my-generations')} aria-label="View details" className="text-slate-500 hover:text-[#22c55e] size-11 inline-flex items-center justify-center rounded-md hover:bg-[#22c55e]/10 transition-colors" title="View details">
+                            <span aria-hidden="true" className="material-symbols-outlined text-[20px]">arrow_forward</span>
                           </button>
                         </td>
                       </tr>
