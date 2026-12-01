@@ -1,199 +1,221 @@
-<div align="center">
+# BillCraft
 
-<img src="frontend/src/assets/BillCraft_Logo.png" alt="BillCraft Logo" width="360" />
-
-**Professional invoicing and contract generation platform**
-
-[![React](https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=black)](https://react.dev/)
-[![Vite](https://img.shields.io/badge/Vite-7-646CFF?style=flat-square&logo=vite&logoColor=white)](https://vitejs.dev/)
-[![TailwindCSS](https://img.shields.io/badge/Tailwind-3-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
-[![Node.js](https://img.shields.io/badge/Node.js-18+-339933?style=flat-square&logo=node.js&logoColor=white)](https://nodejs.org/)
-[![Express](https://img.shields.io/badge/Express-5-000000?style=flat-square&logo=express&logoColor=white)](https://expressjs.com/)
-[![License](https://img.shields.io/badge/License-MIT-22c55e?style=flat-square)](LICENSE)
-
-</div>
+**A web app for freelancers to generate professional invoices and client contracts, downloadable as PDF or Word documents.**
 
 ---
 
-## Overview
+## What is this?
 
-BillCraft is a sleek, dark-themed web application designed for freelancers and small businesses to manage clients, generate professional invoices, and create contracts — all in one place.
+BillCraft is a full-stack web application for freelancers and independent contractors who need to create, manage, and download professional invoices and service contracts without paying for a subscription tool. You fill in your details and your client's details, add line items, and get a polished, branded PDF or `.docx` file in seconds.
 
-Invoices and contracts can be downloaded as **styled PDF** or **Word (.docx)** files directly to your local machine.
+The app also keeps a client address book and a history of every document you've generated. Each record stores the original form data (client details, line items, amounts), so the document can be regenerated at any time. You can update a record's status or delete it from a central dashboard.
 
 ---
 
-## Features
+## Key Features
 
-| Feature | Description |
-|---|---|
-| **Invoice Generator** | Build invoices with line items, tax, and notes — download as PDF or Word |
-| **Contract Builder** | Draft contracts with payment terms, clauses, and signature blocks — download as PDF or Word |
-| **Client Management** | Store, update, and organize all your client details |
-| **My Generations** | Track the history and status of all generated documents |
-| **Dashboard** | Quick overview of activity and pending payments |
-| **Authentication** | Login and sign-up flow (mock auth — real auth coming soon) |
+- **Invoice generator**: fill in billing details and line items, then download a formatted invoice as a PDF or Word document. Invoice numbers (`INV-0001`, `INV-0002`, …) are assigned automatically and never reused.
+- **Contract builder**: create freelance service agreements with configurable payment terms, deposit percentage, IP transfer, late-fee and portfolio clauses, and a signature section.
+- **Client address book**: save client contact info (name, email, phone, business, industry) and auto-fill it into new invoices.
+- **Generation history**: a searchable log of every invoice and contract. The original form data is stored so files can be regenerated on demand, and each record has a status (Pending, Paid, Overdue, Active, …).
+- **Accounts**: email/password sign-up and login, profile editing, password change, and permanent account deletion that also removes all of the account's clients and documents.
+- **Works on any screen**: the layout adapts from desktop to phone (the sidebar becomes a slide-out menu), and the UI supports keyboard navigation, screen readers, and the OS "reduce motion" setting.
+- **Server health awareness**: the frontend detects when the backend is offline and shows a banner instead of failing silently.
+- **Dark, branded documents**: generated PDFs use a consistent dark style with the BillCraft wordmark, and long invoices break cleanly across pages.
 
 ---
 
 ## Tech Stack
 
-### Frontend
-- **React 19** — UI library
-- **React Router v7** — Client-side routing
-- **Tailwind CSS v3** — Utility-first styling
-- **Vite 7** — Build tool
-
-### Backend
-- **Node.js 18+** — Runtime
-- **Express 5** — REST API
-- **PDFKit** — Server-side PDF generation
-- **docx** — Server-side Word document generation
+| Layer          | Technology                                                    |
+|----------------|---------------------------------------------------------------|
+| **Frontend**   | React 19, React Router v7, Tailwind CSS v3, Vite 7            |
+| **Backend**    | Node.js 20.19+, Express 5                                     |
+| **Database**   | MongoDB (via Mongoose 9)                                      |
+| **Auth**       | JSON Web Tokens (JWT), bcrypt password hashing                |
+| **PDF gen.**   | PDFKit (streamed directly to the browser response)            |
+| **Word gen.**  | docx (generates `.docx` buffers)                              |
+| **Deployment** | Frontend on Vercel; backend on any Node host (e.g. Render)    |
 
 ---
 
-## Project Structure
+## How It Works
+
+1. **Sign up / log in**: create an account with name, email, and password. A JWT is issued and stored in the browser.
+2. **Add clients**: add clients to the address book (name, email, company, phone, industry).
+3. **Generate an invoice**: open the Invoice Generator, optionally pick a saved client to fill in "Bill To", add line items with rates and quantities, set a due date and tax rate, and download a PDF or Word file.
+4. **Build a contract**: open the Contract Builder, fill in the project scope, payment terms and deposit percentage, toggle the legal clauses, and download the contract.
+5. **Track history**: every downloaded document is saved as a "generation". View them on the Dashboard and My Generations pages, update a status (e.g. mark an invoice as Paid), or delete old records.
+6. **Manage your account**: on the Profile page, update your name, business name and phone, change your email or password, or delete the account. Changing the email or deleting the account asks for your current password.
+
+---
+
+## API Overview
+
+All endpoints are prefixed with `/api`. Routes marked **[Auth]** expect an `Authorization: Bearer <token>` header.
+
+| Route | Purpose |
+|---|---|
+| `POST /api/auth/register` | Create an account |
+| `POST /api/auth/login` | Log in and receive a JWT |
+| `GET /api/auth/me` [Auth] | Fetch the logged-in user |
+| `PATCH /api/auth/profile` [Auth] | Update name, phone or business name; changing `email` also requires `currentPassword` |
+| `PATCH /api/auth/password` [Auth] | Change password (`currentPassword`, `newPassword`); returns a new token and signs out other sessions |
+| `DELETE /api/auth/account` [Auth] | Permanently delete the account and all its data (requires `currentPassword`) |
+| `GET / POST / PUT / DELETE /api/clients` [Auth] | Client address book |
+| `GET / POST / PATCH / DELETE /api/generations` [Auth] | Document history; `PATCH /:id/status` updates the status on its own |
+| `POST /api/invoices/download` | Generate an invoice PDF |
+| `POST /api/invoices/word` | Generate an invoice `.docx` |
+| `POST /api/contracts/download` | Generate a contract PDF |
+| `POST /api/contracts/word` | Generate a contract `.docx` |
+| `GET /health` | Backend status and database connection state |
+
+> **Document generation routes** need no login: anyone who POSTs a valid payload gets a document back. Saving it to the user's history is a separate authenticated call that the frontend makes after a successful download. These routes accept at most 100 line items per request and reject malformed fields with `400`.
+
+---
+
+## Security
+
+- **Passwords** are hashed with bcrypt (cost 12). Passwords must be 8–72 bytes; bcrypt ignores anything after 72 bytes, so longer ones are rejected.
+- **Sessions** are JWTs valid for 7 days. The server checks each token against the account on every request, so changing your password or deleting your account immediately invalidates older tokens.
+- **Re-authentication**: changing the account email or deleting the account requires the current password.
+- **Rate limits**:
+  - login and registration: 10 requests per 15 minutes per IP
+  - current-password checks (password change, email change, account deletion): 5 per 15 minutes per account
+  - document generation: 20 requests per minute per IP
+- **Data isolation**: every client and document query is scoped to the logged-in user.
+- **Input validation**: request fields are type- and length-checked before they reach the database or the document renderers.
+- **Headers**: the frontend is served with a Content-Security-Policy, clickjacking protection (`frame-ancestors 'none'`), `nosniff`, and a Referrer-Policy (see `vercel.json`). The API sends `nosniff` and hides `X-Powered-By`.
+- **CORS**: in production the API only accepts browser requests from the origins listed in `ALLOWED_ORIGINS`.
+
+---
+
+## Architecture
+
+The frontend (React SPA) and backend (Express REST API) are separate applications. The frontend is deployed to Vercel as a static site; the backend runs as a standalone Node.js server and connects to MongoDB on startup. They talk only over HTTP. All application state (users, clients, generations) lives in MongoDB; the browser stores just the JWT and a sidebar preference in `localStorage`. A single React Context (`AppContext`) caches the current session's data, fetching from the backend on login and staying in sync after each change.
+
+```
+Browser (React SPA on Vercel)
+        │  HTTPS requests (JWT in Authorization header)
+        ▼
+Express API server (Node.js)
+        │  Mongoose ODM
+        ▼
+MongoDB (Atlas or self-hosted)
+```
+
+### Project structure
 
 ```
 BillCraft/
-├── frontend/
+├── backend/
+│   ├── .env.example          # copy to .env
 │   └── src/
-│       ├── assets/          # Logo, images
-│       ├── components/
-│       │   └── Sidebar.jsx
-│       ├── context/
-│       │   └── AppContext.jsx
-│       ├── data/
-│       │   └── staticClients.js
-│       └── pages/
-│           ├── SplashScreen.jsx
-│           ├── HomeScreen.jsx
-│           ├── LoginScreen.jsx
-│           ├── SignUpScreen.jsx
-│           ├── Dashboard.jsx
-│           ├── ClientScreen.jsx
-│           ├── InvoiceGenerator.jsx      ← PDF + Word download
-│           ├── ContractBuilderEditor.jsx ← PDF + Word download
-│           ├── ContractGenerator.jsx
-│           ├── MyGenerations.jsx
-│           └── ProfileScreen.jsx
-│
-└── backend/
-    ├── src/
-    │   ├── server.js              # Entry point — port 4000
-    │   └── routes/
-    │       ├── invoices.js        # POST /api/invoices/download  → PDF
-    │       ├── invoiceWord.js     # POST /api/invoices/word      → .docx
-    │       ├── contracts.js       # POST /api/contracts/download → PDF
-    │       └── contractWord.js    # POST /api/contracts/word     → .docx
-    └── package.json
+│       ├── server.js         # app setup, CORS, rate limits, startup checks
+│       ├── middleware/       # JWT auth
+│       ├── models/           # User, Client, Generation
+│       ├── routes/           # auth, clients, generations, PDF + Word documents
+│       └── utils/            # DB error mapping, document input validation
+├── frontend/
+│   ├── .env.example          # copy to .env
+│   └── src/
+│       ├── pages/            # one component per screen
+│       ├── components/       # sidebar, route guard, server banner
+│       ├── context/          # AppContext (session state)
+│       ├── hooks/            # useDialog (accessible modals)
+│       └── services/api.js   # all backend calls
+└── vercel.json               # frontend build + security headers
 ```
 
 ---
 
-## Getting Started
+## Setup Instructions
 
 ### Prerequisites
-- [Node.js](https://nodejs.org/) v18+
 
-### Installation
+- Node.js **20.19 or newer** (required by Mongoose 9 and Vite 7)
+- A MongoDB connection string (local instance or MongoDB Atlas)
+
+### 1. Clone the repository
 
 ```bash
-# 1 — Install frontend dependencies
-cd frontend
-npm install
-
-# 2 — Install backend dependencies
-cd ../backend
-npm install
+git clone https://github.com/MerLin027/BillCraft.git
+cd BillCraft
 ```
 
-### Running the App
-
-Open **two terminals**:
+### 2. Configure and start the backend
 
 ```bash
-# Terminal 1 — Backend API (port 4000)
 cd backend
-npm start
+cp .env.example .env
+```
 
-# Terminal 2 — Frontend dev server (port 5173)
-cd frontend
+Edit `backend/.env`:
+
+```env
+MONGO_URI=mongodb+srv://<user>:<password>@cluster.mongodb.net/billcraft
+JWT_SECRET=<long random value>
+PORT=4000
+NODE_ENV=development
+ALLOWED_ORIGINS=http://localhost:5173
+```
+
+Generate a strong `JWT_SECRET` with:
+
+```bash
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+```
+
+The server refuses to start if `MONGO_URI` or `JWT_SECRET` is missing. Then install and run:
+
+```bash
+npm install
 npm run dev
 ```
 
-Open **http://localhost:5173** in your browser.
+The backend starts at `http://localhost:4000`.
 
-> The backend must be running for PDF and Word downloads to work.
+### 3. Configure and start the frontend
 
----
+In a second terminal:
 
-## API Reference
+```bash
+cd frontend
+cp .env.example .env
+npm install
+npm run dev
+```
 
-All endpoints accept `Content-Type: application/json` via POST and return a file download.
+`frontend/.env` contains `VITE_API_URL=http://localhost:4000`. Vite builds `VITE_*` values into the public JavaScript bundle, so never put secrets in this file.
 
-### `POST /api/invoices/download` — Invoice PDF
+The frontend starts at `http://localhost:5173`.
 
-### `POST /api/invoices/word` — Invoice Word (.docx)
-
-Both accept the same body:
-
-| Field | Type | Example |
-|---|---|---|
-| `invoiceNumber` | string | `"INV-0024"` |
-| `dateIssued` | string | `"2025-05-01"` |
-| `dateDue` | string | `"2025-05-31"` |
-| `fromName` | string | `"Jane Doe Designs"` |
-| `fromEmail / fromStreet / fromCity / fromZip` | string | address fields |
-| `toName / toEmail / toCompany / toPhone / toStreet / toCity / toZip` | string | client fields |
-| `items` | array | `[{ desc, rate, qty }]` |
-| `taxRate` | number | `18` |
-| `notes` | string | `"Thank you!"` |
+> `.env` files are git-ignored everywhere in the repo; only the `.env.example` templates are committed.
 
 ---
 
-### `POST /api/contracts/download` — Contract PDF
+## Deployment
 
-### `POST /api/contracts/word` — Contract Word (.docx)
+**Frontend (Vercel)**: `vercel.json` already sets the build (`npm ci && npm run build` in `frontend/`), SPA routing and security headers. In the Vercel project settings, set:
 
-Both accept the same body:
+- `VITE_API_URL`: the public HTTPS URL of your backend. If unset, the build falls back to `http://localhost:4000`.
 
-| Field | Type | Example |
-|---|---|---|
-| `contractTitle` | string | `"Freelance Service Agreement"` |
-| `freelancerName / freelancerEmail / effectiveDate` | string | |
-| `clientName / businessName / clientPhone / businessType` | string | |
-| `items` | array | `[{ desc, rate, qty }]` scope of work |
-| `deposit` | number | `50` (percentage) |
-| `dueDate` | string | `"Net 30"` |
-| `milestones / lateFee / ipTransfer / portfolio` | boolean | contract clauses |
+**Backend (e.g. Render)**: start command `npm start` in `backend/`, with these environment variables:
+
+- `MONGO_URI`, `JWT_SECRET`
+- `NODE_ENV=production`: enables strict CORS and proxy-aware rate limiting
+- `ALLOWED_ORIGINS`: your frontend URL(s), comma-separated, e.g. `https://billcraft.vercel.app`
+- `TRUST_PROXY` (optional): the number of proxy hops in front of the API. Defaults to `1` in production, which is correct for Render.
 
 ---
 
-## Design System
+## Future Improvements
 
-| Token | Value |
-|---|---|
-| Background | `#0a0a0a` |
-| Card / Surface | `#1a1a1a` |
-| Sidebar | `#111111` |
-| Border | `#2a2a2a` |
-| Accent Green | `#22c55e` |
-| Text Primary | `#f5f5f5` |
-| Text Secondary | `#888888` |
-| Danger | `#ef4444` |
-| Warning / Pending | `#f59e0b` |
-
----
-
-## Roadmap
-
-- [x] Frontend — all 9 screens
-- [x] PDF download — invoices & contracts
-- [x] Word (.docx) download — invoices & contracts
-- [ ] Real authentication — JWT + bcrypt
-- [ ] Database — PostgreSQL for persistent data
-- [ ] Profile save — update AppContext + localStorage
+1. **Email delivery**: there is no way to send an invoice or contract to a client from the app. Adding a delivery step (e.g. via Resend or SendGrid) would complete the workflow without manual downloading and attaching.
+2. **Google OAuth**: the User model has a `provider` field and the frontend has a placeholder `loginWithGoogle` function, but the feature isn't implemented yet. It would remove password management for new users.
+3. **Password reset**: there is no "forgot password" flow yet; the link on the login page is a placeholder.
+4. **Automated tests**: the project has no test suite. API integration tests (against a throwaway MongoDB) and component tests would protect the auth and document flows.
+5. **Pagination and quotas**: client and document lists are returned in full; server-side pagination and per-account limits would help as accounts grow.
 
 ---
 
