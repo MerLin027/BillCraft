@@ -6,6 +6,15 @@ const auth   = require('../middleware/auth')
 // All routes require a valid JWT
 router.use(auth)
 
+// Every client field is optional text; reject non-strings and oversized values outright.
+function invalidField(body) {
+  for (const k of ['name', 'email', 'phone', 'business', 'industry']) {
+    const v = body[k]
+    if (v !== undefined && (typeof v !== 'string' || v.length > 254)) return k
+  }
+  return null
+}
+
 // ── GET /api/clients ─────────────────────────────────────────────────────────
 router.get('/', async (req, res) => {
   try {
@@ -18,7 +27,10 @@ router.get('/', async (req, res) => {
 
 // ── POST /api/clients ────────────────────────────────────────────────────────
 router.post('/', async (req, res) => {
-  const { name, email, phone, business, industry } = req.body
+  const body = req.body ?? {}
+  const bad = invalidField(body)
+  if (bad) return res.status(400).json({ error: `Invalid ${bad}.` })
+  const { name, email, phone, business, industry } = body
   if (!name?.trim())  return res.status(400).json({ error: 'Client name is required.' })
   if (!email?.trim()) return res.status(400).json({ error: 'Email is required.' })
 
@@ -39,7 +51,10 @@ router.post('/', async (req, res) => {
 
 // ── PUT /api/clients/:id ─────────────────────────────────────────────────────
 router.put('/:id', async (req, res) => {
-  const { name, email, phone, business, industry } = req.body
+  const body = req.body ?? {}
+  const bad = invalidField(body)
+  if (bad) return res.status(400).json({ error: `Invalid ${bad}.` })
+  const { name, email, phone, business, industry } = body
   try {
     const client = await Client.findOneAndUpdate(
       { _id: req.params.id, userId: req.userId },
