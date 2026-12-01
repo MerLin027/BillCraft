@@ -9,6 +9,12 @@ const userSchema = new mongoose.Schema(
     provider:       { type: String,  enum: ['email', 'google'], default: 'email' },
     phone:          { type: String,  default: '' },
     businessName:   { type: String,  default: '' },
+    // Bumped whenever existing sessions must stop working (e.g. password change).
+    // Every JWT carries the version it was issued under; authMiddleware rejects stale ones.
+    tokenVersion:   { type: Number,  default: 0 },
+    // Last invoice number issued (atomic $inc in routes/generations.js). No
+    // default on purpose: an absent field means "seed from existing invoices".
+    invoiceCounter: { type: Number },
   },
   { timestamps: true }
 )
@@ -29,6 +35,8 @@ userSchema.methods.comparePassword = function (plain) {
 userSchema.methods.toJSON = function () {
   const obj = this.toObject()
   delete obj.hashedPassword
+  delete obj.tokenVersion
+  delete obj.invoiceCounter
   return obj
 }
 

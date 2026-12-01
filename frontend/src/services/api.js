@@ -126,5 +126,8 @@ export const apiDeleteGeneration = (id) =>
   request(`/api/generations/${id}`, { method: 'DELETE' })
 
 // ── Account deletion ──────────────────────────────────────────────────────────
-export const apiDeleteAccount = () =>
-  request('/api/auth/account', { method: 'DELETE' })
+export const apiDeleteAccount = (currentPassword) =>
+  request('/api/auth/account', {
+    method: 'DELETE',
+    body: JSON.stringify({ currentPassword }),
+  })
