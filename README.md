@@ -213,7 +213,7 @@ The frontend starts at `http://localhost:5173`.
 
 1. **Email delivery**: there is no way to send an invoice or contract to a client from the app. Adding a delivery step (e.g. via Resend or SendGrid) would complete the workflow without manual downloading and attaching.
 2. **Google OAuth**: the User model has a `provider` field and the frontend has a placeholder `loginWithGoogle` function, but the feature isn't implemented yet. It would remove password management for new users.
-3. **Password reset**: there is no "forgot password" flow yet; the link on the login page is a placeholder.
+3. **Password reset**: there is no "forgot password" flow yet.
 4. **Automated tests**: the project has no test suite. API integration tests (against a throwaway MongoDB) and component tests would protect the auth and document flows.
 5. **Pagination and quotas**: client and document lists are returned in full; server-side pagination and per-account limits would help as accounts grow.
 

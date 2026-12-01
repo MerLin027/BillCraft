@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useApp } from '../context/AppContext'
+import loginPhoto from '../assets/login-mount-shasta.jpg'
 import Checkbox from '../components/Checkbox'
 
 export default function LoginScreen() {
@@ -89,11 +90,11 @@ export default function LoginScreen() {
           <div className="absolute inset-0 z-0">
             <img
               alt=""
-              width="1200"
-              height="1600"
+              width="1760"
+              height="1483"
               decoding="async"
               className="h-full w-full object-cover opacity-80"
-              src="https://lh3.googleusercontent.com/aida-public/AB6AXuAOIDLLXYr9-5uZ8dlKloDPbJlDU8EYgN1fZXVdlLap0SuP_hnELA1Iv1JrbAx93-tOQIqmnAm0YxSki2bxTsx2-ClcDp-CJ_ytEvtsnDsWQOhKwiggJIQLp6d8X1pg2kM1__AVrJp2aqF4nSOZTXD1ioYRikwk04q_zjkGebFZPG1BwGg8Cl8_jKZsiURPxK5uCWFAKJdD_H6oEQSGqmY7PEGdkfhk_8fIQBQeio4Xn8FsF0pLVI-ysXPSbJA3eX_gFq0TSvjtdu0"
+              src={loginPhoto}
             />
             <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/50 to-black/30"></div>
             <div className="absolute inset-0 opacity-10 bg-[radial-gradient(#ffffff33_1px,transparent_1px)] [background-size:20px_20px]"></div>
@@ -130,6 +131,14 @@ export default function LoginScreen() {
               <span>Trusted by 10,000+ freelancers</span>
             </div>
           </div>
+          {/* Photo credit: required by the image's CC BY-SA 4.0 license */}
+          <p className="absolute bottom-3 right-4 left-4 z-10 text-right text-[11px] leading-snug text-white/60">
+            Photo:{' '}
+            <a href="https://commons.wikimedia.org/wiki/File:North_face_of_Mount_Shasta_at_sunset-2175.jpg" target="_blank" rel="noopener noreferrer" className="underline decoration-white/30 underline-offset-2 hover:text-white">North face of Mount Shasta at sunset</a>
+            {' '}by Frank Schulenburg,{' '}
+            <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer" className="underline decoration-white/30 underline-offset-2 hover:text-white">CC BY-SA 4.0</a>
+            , cropped
+          </p>
         </div>
 
         {/* Right form panel */}
@@ -197,15 +206,7 @@ export default function LoginScreen() {
 
               {/* Password */}
               <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <label className="text-sm font-semibold text-[#f5f5f5]" htmlFor="password">Password</label>
-                  <button
-                    type="button"
-                    className="text-sm font-semibold text-[#22c55e] hover:text-[#22c55e]/80 transition-colors"
-                  >
-                    Forgot password?
-                  </button>
-                </div>
+                <label className="block text-sm font-semibold text-[#f5f5f5]" htmlFor="password">Password</label>
                 <div className="relative group">
                   <input
                     className={`w-full h-12 px-4 bg-[#0a0a0a] border rounded-lg text-[#f5f5f5] placeholder-[#a3a3a3]/50 focus:outline-none focus:ring-2 transition duration-200 ${errors.password ? 'border-[#ef4444] focus:ring-[#ef4444]/30 focus:border-[#ef4444]' : 'border-[#2a2a2a] focus:ring-[#22c55e]/50 focus:border-[#22c55e]'}`}
