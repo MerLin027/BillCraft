@@ -4,3 +4,10 @@ html-files/
 BACKEND_CONTEXT.md
 BACKEND_CONTEXT.pdf
 MASTER_README.md
+BILLCRAFT_CONTEXT.md
+MASTER_CONTEXT.md
+context.md
+audit_results.md
+
+# Claude Code local config
+.claude/
