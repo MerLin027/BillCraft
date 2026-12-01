@@ -183,7 +183,8 @@ export default function MyGenerations() {
         word: '/api/contracts/word',
       },
     }
-    const kind = row.downloadKind || 'invoice'
+    // downloadKind may be 'invoice', 'invoice-pdf', 'invoice-word' or 'contract'
+    const kind = String(row.downloadKind || 'invoice').startsWith('contract') ? 'contract' : 'invoice'
     const endpoint = endpointMap[kind]?.[format]
     if (!endpoint || !row.downloadPayload) {
       setDownloadError('This draft was saved before download data was available. Please open and save it again.')
