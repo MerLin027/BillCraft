@@ -9,3 +9,8 @@ audit_results.md
 
 # Claude Code local config
 .claude/
+
+# Environment files: real values stay local, only templates are committed
+.env
+.env.*
+!.env.example
