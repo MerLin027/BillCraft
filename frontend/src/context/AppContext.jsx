@@ -148,6 +148,8 @@ export function AppProvider({ children }) {
     setUser(null)
     setClients([])
     setGenerations([])
+    // Don't carry the previous user's pending redirect into the next login.
+    setIntendedDestination(null)
   }
 
   const updateUser = (updatedUser) => setUser(updatedUser)
