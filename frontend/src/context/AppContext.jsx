@@ -34,6 +34,9 @@ export function AppProvider({ children }) {
   // ── Data state ─────────────────────────────────────────────────────────────
   const [clients,     setClients]     = useState([])
   const [generations, setGenerations] = useState([])
+  // True once clients + generations have loaded for this session (editors
+  // opened from a link wait for it before looking up the record to edit).
+  const [dataLoaded,  setDataLoaded]  = useState(false)
 
   // ── UI state ───────────────────────────────────────────────────────────────
   const [intendedDestination, setIntendedDestination] = useState(null)
@@ -57,6 +60,7 @@ export function AppProvider({ children }) {
       const [cRes, gRes] = await Promise.all([apiGetClients(), apiGetGenerations()])
       setClients(cRes.clients || [])
       setGenerations(gRes.generations || [])
+      setDataLoaded(true)
       setServerOnline(true)
     } catch (err) {
       if (isNetworkErr(err)) {
@@ -69,6 +73,7 @@ export function AppProvider({ children }) {
         setUser(null)
         setClients([])
         setGenerations([])
+        setDataLoaded(false)
         setServerOnline(true)
       }
     }
@@ -150,6 +155,7 @@ export function AppProvider({ children }) {
     setUser(null)
     setClients([])
     setGenerations([])
+    setDataLoaded(false)
     // Don't carry the previous user's pending redirect into the next login.
     setIntendedDestination(null)
   }
@@ -253,7 +259,7 @@ export function AppProvider({ children }) {
       // Clients
       clients, addClient, updateClient, deleteClient,
       // Generations
-      generations, addGeneration, updateGeneration, updateGenerationStatus, deleteGeneration,
+      generations, dataLoaded, addGeneration, updateGeneration, updateGenerationStatus, deleteGeneration,
       // UI
       intendedDestination, setIntendedDestination,
       sidebarCollapsed, toggleSidebar,

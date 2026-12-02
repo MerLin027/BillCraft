@@ -1,9 +1,11 @@
 import { useState, useMemo, useRef, useEffect } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { createPortal } from 'react-dom'
 import { useApp } from '../context/useApp'
 import Sidebar from '../components/Sidebar'
 import useDialog from '../hooks/useDialog'
 import ContractBuilderEditor from './ContractBuilderEditor'
+import EditorNotice from '../components/EditorNotice'
 import { downloadDocument, documentPayload } from '../services/documents'
 
 const STATUS_CONFIG = {
@@ -96,21 +98,20 @@ function ContractStatusBadge({ status, onChange }) {
 }
 
 export default function ContractGenerator() {
-  const { generations, updateGeneration, updateGenerationStatus, deleteGeneration } = useApp()
+  const { generations, dataLoaded, updateGenerationStatus, deleteGeneration } = useApp()
 
-  const [view,        setView]        = useState('list')
-  const [editOpen,    setEditOpen]    = useState(false)
+  // ?edit=<id> opens that saved contract in the full editor (also used by My Generations).
+  const [searchParams, setSearchParams] = useSearchParams()
+  const editId = searchParams.get('edit')
+
+  const [creating,    setCreating]    = useState(false)  // editor open for a new contract
   const [deleteOpen,  setDeleteOpen]  = useState(false)
-  const editDialogRef   = useDialog(editOpen,   () => setEditOpen(false))
   const deleteDialogRef = useDialog(deleteOpen, () => setDeleteOpen(false))
-  const [selectedId,  setSelectedId]  = useState(null)   // MongoDB _id of selected contract
-  const [editForm,    setEditForm]    = useState({})
+  const [selectedId,  setSelectedId]  = useState(null)   // MongoDB _id of the contract to delete
   const [search,      setSearch]      = useState('')
   const [fading,      setFading]      = useState(false)
   const [downloading, setDownloading] = useState(null)
   const [actionError, setActionError] = useState('')
-  const [editLoading, setEditLoading] = useState(false)
-  const [editError,   setEditError]   = useState('')
 
   // Pull only 'Contract' type generations from the real DB
   const contractList = useMemo(
@@ -176,8 +177,15 @@ export default function ContractGenerator() {
     }, 220)
   }
 
-  function openEditor()  { transitionTo(() => setView('editor')) }
-  function closeEditor() { transitionTo(() => setView('list'))   }
+  function openNew()          { transitionTo(() => setCreating(true)) }
+  function openEdit(id)       { transitionTo(() => setSearchParams({ edit: id })) }
+  function closeEditor()      { transitionTo(() => { setCreating(false); setSearchParams({}) }) }
+
+  const editing = editId ? contractList.find(c => c._id === editId) : null
+  let editor = null
+  if (editId && editing) editor = <ContractBuilderEditor key={editId} initial={editing} onBack={closeEditor} />
+  else if (editId) editor = <EditorNotice active="contract-builder" loading={!dataLoaded} what="contract" backTo="/contract-builder" backLabel="Back to Contracts" />
+  else if (creating) editor = <ContractBuilderEditor key="new" onBack={closeEditor} />
 
   return (
     <>
@@ -187,9 +195,7 @@ export default function ContractGenerator() {
         style={{ opacity: fading ? 1 : 0, transition: 'opacity 220ms ease-in-out' }}
       />
 
-      {view === 'editor'
-        ? <ContractBuilderEditor onBack={closeEditor} />
-        : (
+      {editor || (
     <div className="bg-[#0a0a0a] text-[#f5f5f5] font-display antialiased overflow-hidden flex h-screen w-full flex-row">
 
       {/* Sidebar */}
@@ -220,7 +226,7 @@ export default function ContractGenerator() {
             </div>
             <button
               aria-label="New contract"
-              onClick={openEditor}
+              onClick={openNew}
               className="h-11 px-5 rounded-lg bg-[#22c55e] hover:bg-[#16a34a] text-[#0a0a0a] font-bold transition-colors flex items-center gap-2 shadow-[0_0_15px_rgba(34,197,94,0.3)]"
             >
               <span aria-hidden="true" className="material-symbols-outlined text-xl">add</span>
@@ -291,7 +297,7 @@ export default function ContractGenerator() {
                         <div className="flex items-center justify-end gap-2">
                           <button
                             className="px-3 py-1.5 rounded-md bg-transparent border border-[#2a2a2a] text-[#a3a3a3] hover:text-[#22c55e] hover:border-[#22c55e] text-xs font-medium transition-colors"
-                            onClick={() => { setSelectedId(c._id); setEditForm({ title: c.title, subtitle: c.subtitle }); setEditOpen(true) }}
+                            onClick={() => openEdit(c._id)}
                           >
                             Edit
                           </button>
@@ -333,79 +339,6 @@ export default function ContractGenerator() {
           </div>
         </div>
       </main>
-
-      {/* ── Edit Modal ── */}
-      {editOpen && (
-        <div className="fixed w-full h-full top-0 left-0 flex items-center justify-center z-50">
-          <div
-            aria-hidden="true"
-            className="absolute w-full h-full bg-black/80 backdrop-blur-sm"
-            onClick={() => setEditOpen(false)}
-          />
-          <div ref={editDialogRef} role="dialog" aria-modal="true" aria-labelledby="edit-contract-title" tabIndex={-1} className="relative bg-[#1a1a1a] w-[calc(100%-2rem)] md:max-w-lg mx-auto rounded-xl shadow-2xl z-50 overflow-y-auto max-h-[90vh] border border-[#2a2a2a]">
-            <div className="flex justify-between items-center py-4 px-6 border-b border-[#2a2a2a]">
-              <h2 id="edit-contract-title" className="text-xl font-bold text-white">Edit Contract</h2>
-              <button type="button" aria-label="Close dialog" className="z-50 size-11 -mr-2 flex items-center justify-center rounded-lg text-[#a3a3a3] hover:text-white hover:bg-white/5 transition-colors" onClick={() => setEditOpen(false)}>
-                <span aria-hidden="true" className="material-symbols-outlined">close</span>
-              </button>
-            </div>
-            <div className="px-6 py-6 space-y-4">
-              <div>
-                <label className="block text-sm font-semibold text-[#a3a3a3] mb-1.5" htmlFor="edit-title">Contract Title</label>
-                <input className="w-full px-3 py-2.5 rounded-lg border border-[#2a2a2a] bg-[#0a0a0a] text-white focus:outline-none focus:border-[#22c55e] focus:ring-1 focus:ring-[#22c55e] transition text-sm" id="edit-title" type="text" value={editForm.title || ''} onChange={e => setEditForm(p => ({ ...p, title: e.target.value }))} />
-              </div>
-              <div>
-                <label className="block text-sm font-semibold text-[#a3a3a3] mb-1.5" htmlFor="edit-client">Client Name</label>
-                <input className="w-full px-3 py-2.5 rounded-lg border border-[#2a2a2a] bg-[#0a0a0a] text-white focus:outline-none focus:border-[#22c55e] focus:ring-1 focus:ring-[#22c55e] transition text-sm" id="edit-client" type="text" value={editForm.client || ''} onChange={e => setEditForm(p => ({ ...p, client: e.target.value }))} />
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-semibold text-[#a3a3a3] mb-1.5" htmlFor="edit-type">Contract Type</label>
-                  <input className="w-full px-3 py-2.5 rounded-lg border border-[#2a2a2a] bg-[#0a0a0a] text-white focus:outline-none focus:border-[#22c55e] focus:ring-1 focus:ring-[#22c55e] transition text-sm" id="edit-type" type="text" value={editForm.type || ''} onChange={e => setEditForm(p => ({ ...p, type: e.target.value }))} />
-                </div>
-                <div>
-                  <label className="block text-sm font-semibold text-[#a3a3a3] mb-1.5" htmlFor="edit-status">Status</label>
-                  <input className="w-full px-3 py-2.5 rounded-lg border border-[#2a2a2a] bg-[#0a0a0a] text-white focus:outline-none focus:border-[#22c55e] focus:ring-1 focus:ring-[#22c55e] transition text-sm" id="edit-status" type="text" value={editForm.status || ''} onChange={e => setEditForm(p => ({ ...p, status: e.target.value }))} />
-                </div>
-              </div>
-            </div>
-            {editError && (
-              <p role="alert" className="mx-6 mb-4 px-3 py-2 rounded-lg bg-red-500/10 border border-red-500/20 text-red-400 text-sm">{editError}</p>
-            )}
-            <div className="flex justify-end gap-3 px-6 py-4 bg-[#111111] rounded-b-xl border-t border-[#2a2a2a]">
-              <button
-                className="px-4 py-2 bg-transparent border border-[#2a2a2a] text-[#a3a3a3] rounded-lg text-sm font-semibold hover:bg-[#0a0a0a] hover:text-white transition-colors"
-                onClick={() => { setEditOpen(false); setEditError('') }}
-              >
-                Cancel
-              </button>
-              <button
-                className="px-4 py-2 bg-[#22c55e] text-white rounded-lg text-sm font-semibold hover:bg-green-600 transition-colors shadow-md shadow-[#22c55e]/20 flex items-center gap-1.5 disabled:opacity-70"
-                disabled={editLoading}
-                onClick={async () => {
-                  if (!editForm.title?.trim()) { setEditError('Title is required.'); return }
-                  setEditError('')
-                  setEditLoading(true)
-                  const result = await updateGeneration(selectedId, {
-                    title:    editForm.title.trim(),
-                    subtitle: editForm.client?.trim() || editForm.subtitle || '',
-                  })
-                  setEditLoading(false)
-                  if (!result.ok) {
-                    setEditError(result.isNetworkError ? 'Server offline — changes not saved.' : result.error || 'Save failed.')
-                    return
-                  }
-                  setEditOpen(false)
-                  setEditError('')
-                }}
-              >
-                {editLoading && <span aria-hidden="true" className="material-symbols-outlined text-[15px] animate-spin">progress_activity</span>}
-                {editLoading ? 'Saving…' : 'Save Changes'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* ── Delete Modal ── */}
       {deleteOpen && (

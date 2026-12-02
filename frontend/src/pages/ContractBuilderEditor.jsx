@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from 'react'
 import Sidebar from '../components/Sidebar'
 import { useApp } from '../context/useApp'
 import Checkbox from '../components/Checkbox'
+import ContractPreview from '../components/ContractPreview'
 import { downloadDocument, documentPayload } from '../services/documents'
 
 
@@ -65,59 +66,68 @@ const sectionLabel = (icon, text) => (
   </div>
 )
 
-export default function ContractBuilderEditor({ onBack }) {
+const blankItem = () => ({ desc: '', rate: '', qty: 1 })
+
+// `initial` is the saved contract (generation) when editing, or null for a new one.
+export default function ContractBuilderEditor({ onBack, initial = null }) {
   const { addGeneration, updateGeneration, clients, user } = useApp()
+  const saved = initial?.downloadPayload || {}
+  const isEdit = Boolean(initial)
   // Client search draws from the user's saved clients
   const allClients = clients.map(c => ({
     name: c.name || '', email: c.email || '',
     businessName: c.business || c.name || '',
-    phone: c.phone || '', type: c.industry || '',
+    phone: c.phone || '',
   }))
 
   // The saved record this editor writes to (null until the first save).
-  const [recordId, setRecordId] = useState(null)
+  const [recordId, setRecordId] = useState(initial?._id ?? null)
   // Which action is running ('save' | 'pdf' | 'word'); the ref blocks double-clicks.
   const [busy, setBusy] = useState(null)
   const busyRef = useRef(false)
   const [contractError, setContractError] = useState('')
   const [savedToast, setSavedToast] = useState(false)
-  // Freelancer
-  const [freelancerName,  setFreelancerName]  = useState(user?.name || '')
-  const [freelancerEmail, setFreelancerEmail] = useState(user?.email || '')
-  const [effectiveDate,   setEffectiveDate]   = useState('')
 
-  // Client
+  // Agreement
+  const [contractTitle,   setContractTitle]   = useState(saved.contractTitle ?? 'Freelance Service Agreement')
+  // Freelancer (new contracts start from the profile)
+  const [freelancerName,  setFreelancerName]  = useState(saved.freelancerName  ?? (isEdit ? '' : user?.name || ''))
+  const [freelancerEmail, setFreelancerEmail] = useState(saved.freelancerEmail ?? (isEdit ? '' : user?.email || ''))
+  const [effectiveDate,   setEffectiveDate]   = useState(saved.effectiveDate ?? '')
+
+  // Client (the search box only finds saved clients; picking one fills the fields)
   const [clientSearch,   setClientSearch]   = useState('')
   const [showDropdown,   setShowDropdown]   = useState(false)
-  const [clientName,     setClientName]     = useState('')
-  const [businessName,   setBusinessName]   = useState('')
-  const [clientPhone,    setClientPhone]    = useState('')
-  const [businessType,   setBusinessType]   = useState('')
+  const [clientName,     setClientName]     = useState(saved.clientName ?? '')
+  const [businessName,   setBusinessName]   = useState(saved.businessName ?? '')
+  const [clientEmail,    setClientEmail]    = useState(saved.clientEmail ?? '')
+  const [clientPhone,    setClientPhone]    = useState(saved.clientPhone ?? '')
+  const [businessType,   setBusinessType]   = useState(saved.businessType ?? '')
   const searchRef = useRef(null)
 
   // Scope items
-  const [items, setItems] = useState([
-    { desc: 'Website Design & Development', rate: 4500, qty: 1 },
-    { desc: 'SEO Optimization Setup',       rate: 150,  qty: 5 },
-  ])
+  const [items, setItems] = useState(() =>
+    Array.isArray(saved.items) && saved.items.length
+      ? saved.items.map(it => ({ desc: it.desc ?? '', rate: it.rate ?? '', qty: it.qty ?? 1 }))
+      : [blankItem()])
 
   function updateItem(i, field, val) {
     setItems(prev => prev.map((it, idx) => idx === i ? { ...it, [field]: val } : it))
   }
-  function addItem()    { setItems(prev => [...prev, { desc: '', rate: 0, qty: 1 }]) }
+  function addItem()    { setItems(prev => [...prev, blankItem()]) }
   function removeItem(i){ setItems(prev => prev.filter((_, idx) => idx !== i)) }
 
   const total = items.reduce((sum, it) => sum + (parseFloat(it.rate) || 0) * (parseInt(it.qty) || 0), 0)
 
   // Payment
-  const [deposit,     setDeposit]     = useState(50)
-  const [dueDate,     setDueDate]     = useState('Net 30')
-  const [milestones,  setMilestones]  = useState(false)
+  const [deposit,     setDeposit]     = useState(saved.deposit ?? 50)
+  const [dueDate,     setDueDate]     = useState(saved.dueDate ?? 'Net 30')
+  const [milestones,  setMilestones]  = useState(saved.milestones ?? false)
 
   // Clauses
-  const [lateFee,     setLateFee]     = useState(true)
-  const [ipTransfer,  setIpTransfer]  = useState(true)
-  const [portfolio,   setPortfolio]   = useState(false)
+  const [lateFee,     setLateFee]     = useState(saved.lateFee ?? true)
+  const [ipTransfer,  setIpTransfer]  = useState(saved.ipTransfer ?? true)
+  const [portfolio,   setPortfolio]   = useState(saved.portfolio ?? false)
 
   // Preview panel
   const [previewOpen, setPreviewOpen] = useState(true)
@@ -131,23 +141,26 @@ export default function ContractBuilderEditor({ onBack }) {
     return () => document.removeEventListener('mousedown', handler)
   }, [])
 
+  // Fills the client fields from a saved client. The client's industry is not a
+  // legal entity type, so Business Type is left for the user to choose.
   function selectClient(c) {
     setClientName(c.name)
     setBusinessName(c.businessName)
+    setClientEmail(c.email)
     setClientPhone(c.phone)
-    setBusinessType(c.type)
-    setClientSearch(c.email)
+    setClientSearch('')
     setShowDropdown(false)
   }
 
   function buildContractPayload() {
     return {
-      contractTitle: 'Freelance Service Agreement',
+      contractTitle,
       freelancerName,
       freelancerEmail,
       effectiveDate,
       clientName,
       businessName,
+      clientEmail,
       clientPhone,
       businessType,
       items,
@@ -164,7 +177,7 @@ export default function ContractBuilderEditor({ onBack }) {
   // the same record (so downloads never create duplicates).
   async function saveContract() {
     const data = {
-      title: businessName.trim() || clientName.trim() || clientSearch.trim() || 'Untitled Contract',
+      title: businessName.trim() || clientName.trim() || 'Untitled Contract',
       subtitle: businessType || 'Service Agreement',
       typeIcon: 'gavel',
       amount: fmtMoney(total),
@@ -200,7 +213,7 @@ export default function ContractBuilderEditor({ onBack }) {
   }
 
   function handleSaveDraft() {
-    if (!clientName.trim() && !businessName.trim() && !clientSearch.trim()) {
+    if (!clientName.trim() && !businessName.trim()) {
       setContractError('Enter the client before saving.')
       return
     }
@@ -256,13 +269,10 @@ export default function ContractBuilderEditor({ onBack }) {
               <span aria-hidden="true" className="material-symbols-outlined text-base">arrow_back</span>
               <span>Contracts</span>
             </button>
-            <h1 className="text-3xl font-bold tracking-tight text-[#f5f5f5]">New Contract</h1>
-            <div className="flex items-center gap-2">
-              <span className="text-slate-400 text-sm">Draft your agreement and preview it live.</span>
-              <span className="text-xs font-medium bg-amber-900/30 text-amber-400 border border-amber-800 px-2 py-0.5 rounded">
-                Draft Pending
-              </span>
-            </div>
+            <h1 className="text-3xl font-bold tracking-tight text-[#f5f5f5]">{isEdit ? 'Edit Contract' : 'New Contract'}</h1>
+            <span className="text-slate-400 text-sm">
+              {isEdit ? 'Changes update this contract in My Generations.' : 'Draft your agreement and preview it live.'}
+            </span>
           </div>
           <div className="flex items-center gap-3 shrink-0">
             <button
@@ -304,22 +314,26 @@ export default function ContractBuilderEditor({ onBack }) {
                   <div className="flex items-center gap-2 px-5 py-3.5 border-b border-[#2a2a2a]">
                     {sectionLabel('badge', 'Parties Involved')}
                   </div>
+                  <div className="flex flex-col gap-1.5 px-5 pt-5">
+                    <label htmlFor="ct-title" className="text-xs font-medium text-slate-400">Contract Title</label>
+                    <input id="ct-title" className={inputClass} maxLength={120} placeholder="Freelance Service Agreement" value={contractTitle} onChange={e => setContractTitle(e.target.value)} />
+                  </div>
                   <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-[#2a2a2a]">
 
                     {/* Freelancer column */}
                     <div className="flex flex-col gap-4 p-5">
                       <p className="text-[10px] font-bold uppercase tracking-widest text-slate-500">Freelancer</p>
                       <div className="flex flex-col gap-1.5">
-                        <label className="text-xs font-medium text-slate-400">Name / Entity</label>
-                        <input className={inputClass} placeholder="e.g. Jane Doe Designs" value={freelancerName} onChange={e => setFreelancerName(e.target.value)} />
+                        <label htmlFor="ct-freelancer-name" className="text-xs font-medium text-slate-400">Name / Entity</label>
+                        <input id="ct-freelancer-name" className={inputClass} placeholder="e.g. Jane Doe Designs" value={freelancerName} onChange={e => setFreelancerName(e.target.value)} />
                       </div>
                       <div className="flex flex-col gap-1.5">
-                        <label className="text-xs font-medium text-slate-400">Email</label>
-                        <input className={inputClass} type="email" value={freelancerEmail} onChange={e => setFreelancerEmail(e.target.value)} />
+                        <label htmlFor="ct-freelancer-email" className="text-xs font-medium text-slate-400">Email</label>
+                        <input id="ct-freelancer-email" className={inputClass} type="email" value={freelancerEmail} onChange={e => setFreelancerEmail(e.target.value)} />
                       </div>
                       <div className="flex flex-col gap-1.5">
-                        <label className="text-xs font-medium text-slate-400">Effective Date</label>
-                        <input className={inputClass + ' [color-scheme:dark]'} type="date" value={effectiveDate} onChange={e => setEffectiveDate(e.target.value)} />
+                        <label htmlFor="ct-effective-date" className="text-xs font-medium text-slate-400">Effective Date</label>
+                        <input id="ct-effective-date" className={inputClass + ' [color-scheme:dark]'} type="date" value={effectiveDate} onChange={e => setEffectiveDate(e.target.value)} />
                       </div>
                     </div>
 
@@ -329,11 +343,12 @@ export default function ContractBuilderEditor({ onBack }) {
 
                       {/* Search with dropdown */}
                       <div className="flex flex-col gap-1.5 relative z-20" ref={searchRef}>
-                        <label className="text-xs font-medium text-slate-400">Email (Search existing)</label>
+                        <label htmlFor="ct-client-search" className="text-xs font-medium text-slate-400">Find a saved client</label>
                         <div className="relative">
                           <input
+                            id="ct-client-search"
                             className={inputClass}
-                            placeholder="Start typing to search..."
+                            placeholder="Search by name or email…"
                             type="text"
                             value={clientSearch}
                             onChange={e => { setClientSearch(e.target.value); setShowDropdown(true) }}
@@ -366,20 +381,24 @@ export default function ContractBuilderEditor({ onBack }) {
                       </div>
 
                       <div className="flex flex-col gap-1.5">
-                        <label className="text-xs font-medium text-slate-400">Contact Name</label>
-                        <input className={inputClass} placeholder="e.g. John Smith" value={clientName} onChange={e => setClientName(e.target.value)} />
+                        <label htmlFor="ct-client-name" className="text-xs font-medium text-slate-400">Contact Name</label>
+                        <input id="ct-client-name" className={inputClass} placeholder="e.g. John Smith" value={clientName} onChange={e => setClientName(e.target.value)} />
                       </div>
                       <div className="flex flex-col gap-1.5">
-                        <label className="text-xs font-medium text-slate-400">Business Name</label>
-                        <input className={inputClass} placeholder="e.g. Acme Corp" value={businessName} onChange={e => setBusinessName(e.target.value)} />
+                        <label htmlFor="ct-business-name" className="text-xs font-medium text-slate-400">Business Name</label>
+                        <input id="ct-business-name" className={inputClass} placeholder="e.g. Acme Corp" value={businessName} onChange={e => setBusinessName(e.target.value)} />
+                      </div>
+                      <div className="flex flex-col gap-1.5">
+                        <label htmlFor="ct-client-email" className="text-xs font-medium text-slate-400">Email</label>
+                        <input id="ct-client-email" className={inputClass} type="email" placeholder="e.g. john@acme.com" value={clientEmail} onChange={e => setClientEmail(e.target.value)} />
                       </div>
                       <div className="grid grid-cols-2 gap-3">
                         <div className="flex flex-col gap-1.5">
-                          <label className="text-xs font-medium text-slate-400">Phone</label>
-                          <input className={inputClass} type="tel" placeholder="+1 (555) 000-0000" value={clientPhone} onChange={e => setClientPhone(e.target.value)} />
+                          <label htmlFor="ct-client-phone" className="text-xs font-medium text-slate-400">Phone</label>
+                          <input id="ct-client-phone" className={inputClass} type="tel" placeholder="+1 (555) 000-0000" value={clientPhone} onChange={e => setClientPhone(e.target.value)} />
                         </div>
                         <div className="flex flex-col gap-1.5">
-                          <label className="text-xs font-medium text-slate-400">Business Type</label>
+                          <span className="text-xs font-medium text-slate-400">Business Type</span>
                           <CustomSelect
                             value={businessType}
                             onChange={setBusinessType}
@@ -577,123 +596,7 @@ export default function ContractBuilderEditor({ onBack }) {
               <span className="text-xs font-bold text-white uppercase tracking-wider">Live Preview</span>
             </div>
             <div className="h-full w-full overflow-y-auto no-scrollbar flex justify-center">
-              {/* A4 paper */}
-              <div
-                className="max-w-[595px] w-full min-h-[842px] h-min p-12 text-xs leading-relaxed flex flex-col relative shrink-0"
-                style={{ background: '#1a1a1a', color: '#f5f5f5', border: '1px solid #2a2a2a', boxShadow: '0 4px 6px -1px rgba(0,0,0,.5)' }}
-              >
-                {/* Header */}
-                <div className="flex justify-between items-start border-b-2 border-zinc-700 pb-6 mb-8">
-                  <div>
-                    <h2 className="text-2xl font-bold text-white mb-1">CONTRACT AGREEMENT</h2>
-                    <p className="text-zinc-500 font-mono">#CNT-2023-089</p>
-                  </div>
-                  <div className="text-right">
-                    <p className="font-bold text-zinc-300">{freelancerName || 'Your Name'}</p>
-                    <p className="text-zinc-500">Freelancer</p>
-                  </div>
-                </div>
-
-                <div className="space-y-6 text-zinc-400 flex-1">
-                  {/* Intro */}
-                  <p>
-                    This Independent Contractor Agreement is entered into as of{' '}
-                    <span className="bg-[#22c55e]/20 px-1 rounded text-[#22c55e] font-bold">
-                      {effectiveDate || 'the Effective Date'}
-                    </span>
-                    , between{' '}
-                    <span className="bg-[#22c55e]/20 px-1 rounded text-[#22c55e] font-bold">
-                      {freelancerName || 'Contractor'}
-                    </span>{' '}
-                    ("Contractor") and{' '}
-                    <span className="bg-[#22c55e]/20 px-1 rounded text-[#22c55e] font-bold">
-                      {businessName || clientName || 'Client'}
-                    </span>{' '}
-                    ("Client").
-                  </p>
-
-                  {/* Services */}
-                  <div>
-                    <h3 className="font-bold text-white uppercase text-[10px] tracking-wider mb-2 border-b border-zinc-700 pb-1">
-                      1. Services Provided
-                    </h3>
-                    <p className="mb-3">Contractor agrees to perform the following services for Client:</p>
-                    <table className="w-full text-left mb-4 border-collapse">
-                      <thead className="bg-zinc-800">
-                        <tr>
-                          <th className="p-2 border border-zinc-700 font-semibold text-zinc-300">Description</th>
-                          <th className="p-2 border border-zinc-700 font-semibold text-right text-zinc-300">Amount</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {items.filter(it => it.desc).map((it, i) => (
-                          <tr key={i}>
-                            <td className="p-2 border border-zinc-700">{it.desc}</td>
-                            <td className="p-2 border border-zinc-700 text-right">{fmtMoney((parseFloat(it.rate)||0)*(parseInt(it.qty)||0))}</td>
-                          </tr>
-                        ))}
-                        <tr className="bg-zinc-800 font-bold">
-                          <td className="p-2 border border-zinc-700 text-right text-zinc-200">Total</td>
-                          <td className="p-2 border border-zinc-700 text-right text-zinc-200">{fmtMoney(total)}</td>
-                        </tr>
-                      </tbody>
-                    </table>
-                  </div>
-
-                  {/* Payment */}
-                  <div>
-                    <h3 className="font-bold text-white uppercase text-[10px] tracking-wider mb-2 border-b border-zinc-700 pb-1">
-                      2. Payment Terms
-                    </h3>
-                    <p>
-                      Client agrees to pay a total fee of{' '}
-                      <span className="font-bold text-zinc-200">{fmtMoney(total)}</span>.
-                      A deposit of{' '}
-                      <span className="font-bold text-zinc-200">{deposit}%</span> is required to commence work.
-                      The remaining balance is due {dueDate === 'Due on Receipt' ? 'upon receipt' : `within ${dueDate.replace('Net ', '')} days`}.
-                      {lateFee && ' Late payments shall incur a fee of 5% per month.'}
-                    </p>
-                  </div>
-
-                  {/* IP */}
-                  {(ipTransfer || portfolio) && (
-                    <div>
-                      <h3 className="font-bold text-white uppercase text-[10px] tracking-wider mb-2 border-b border-zinc-700 pb-1">
-                        3. Intellectual Property
-                      </h3>
-                      <p>
-                        {ipTransfer && 'Upon full payment, Contractor grants Client exclusive license to the final work product. '}
-                        {portfolio && 'Contractor retains the right to display the work in their professional portfolio.'}
-                      </p>
-                    </div>
-                  )}
-                </div>
-
-                {/* Signatures */}
-                <div className="mt-auto pt-12">
-                  <div className="grid grid-cols-2 gap-12">
-                    <div>
-                      <div className="h-16 border-b border-zinc-600 mb-2 relative">
-                        <span className="absolute bottom-1 text-zinc-600 font-mono text-[10px] italic">x__________________________</span>
-                      </div>
-                      <p className="font-bold text-zinc-300">{freelancerName || 'Contractor'}</p>
-                      <p className="text-zinc-500 text-[10px]">Contractor</p>
-                    </div>
-                    <div>
-                      <div className="h-16 border-b border-zinc-600 mb-2 relative">
-                        <span className="absolute bottom-1 text-zinc-600 font-mono text-[10px] italic">x__________________________</span>
-                      </div>
-                      <p className="font-bold text-zinc-300">{businessName || clientName || 'Client'}</p>
-                      <p className="text-zinc-500 text-[10px]">Client</p>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Watermark */}
-                <div className="absolute inset-0 flex items-center justify-center pointer-events-none opacity-[0.03]">
-                  <div className="text-6xl font-black -rotate-45 uppercase text-white">Preview</div>
-                </div>
-              </div>
+              <ContractPreview data={buildContractPayload()} />
             </div>
           </section>
 

@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from 'react'
 import { createPortal } from 'react-dom'
+import { Link } from 'react-router-dom'
 import { useApp } from '../context/useApp'
 import Sidebar from '../components/Sidebar'
 import { downloadDocument, documentPayload, generationKind } from '../services/documents'
@@ -304,6 +305,14 @@ export default function MyGenerations() {
                       {/* Download */}
                       <td className="px-6 py-4 text-right">
                         <div className="flex items-center justify-end gap-2">
+                          <Link
+                            to={row.type === 'Contract' ? `/contract-builder?edit=${row._id}` : `/invoice-generator?edit=${row._id}`}
+                            className="px-3 py-1.5 rounded-md bg-transparent border border-[#2a2a2a] text-[#a3a3a3] hover:text-[#22c55e] hover:border-[#22c55e] text-xs font-medium transition-colors flex items-center gap-1"
+                            aria-label={`Edit ${row.title}`}
+                          >
+                            <span aria-hidden="true" className="material-symbols-outlined text-sm">edit</span>
+                            Edit
+                          </Link>
                           <button
                             className="px-3 py-1.5 rounded-md bg-transparent border border-[#2a2a2a] text-[#a3a3a3] hover:text-[#ef4444] hover:border-[#ef4444] text-xs font-medium transition-colors flex items-center gap-1"
                             title="Download PDF"

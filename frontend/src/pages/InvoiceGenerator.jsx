@@ -1,15 +1,38 @@
 import { useState, useRef, useEffect } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useApp } from '../context/useApp'
 import Sidebar from '../components/Sidebar'
+import EditorNotice from '../components/EditorNotice'
 import { downloadDocument, documentPayload } from '../services/documents'
 
 const inputUnderline =
   'w-full bg-transparent border-0 border-b border-[#2a2a2a] focus:border-[#22c55e] px-0 py-2 text-[#f5f5f5] placeholder-[#888888] focus:ring-0 outline-none transition-colors text-sm'
 
+const today = () => new Date().toISOString().split('T')[0]
+const blankItem = () => ({ desc: '', rate: '', qty: '' })
+
+// /invoice-generator           → new invoice
+// /invoice-generator?edit=<id> → edit that saved invoice (same record, same number)
 export default function InvoiceGenerator() {
+  const [params] = useSearchParams()
+  const editId = params.get('edit')
+  const { generations, dataLoaded } = useApp()
+
+  if (!editId) return <InvoiceForm key="new" />
+  const invoice = generations.find(g => g._id === editId && g.type === 'Invoice')
+  if (!invoice) {
+    return <EditorNotice active="invoice-generator" loading={!dataLoaded} what="invoice" backTo="/my-generations" backLabel="Back to My Generations" />
+  }
+  // Keyed by id so switching records starts a fresh form.
+  return <InvoiceForm key={editId} initial={invoice} />
+}
+
+function InvoiceForm({ initial = null }) {
   const navigate = useNavigate()
-  const { addGeneration, updateGeneration, clients } = useApp()
+  const { addGeneration, updateGeneration, clients, user } = useApp()
+  // Saved form data when editing; new invoices start blank (From pre-filled from the profile).
+  const saved = initial?.downloadPayload || {}
+  const isEdit = Boolean(initial)
 
   // Client search draws from the user's saved clients
   const allClients = clients.map(c => ({
@@ -22,40 +45,42 @@ export default function InvoiceGenerator() {
   }))
 
   // Invoice meta
-  const [dateIssued, setDateIssued] = useState(new Date().toISOString().split('T')[0])
-  const [dateDue,    setDateDue]    = useState('')
+  const [dateIssued, setDateIssued] = useState(saved.dateIssued ?? today())
+  const [dateDue,    setDateDue]    = useState(saved.dateDue ?? '')
   // One invoice = one saved record. The server assigns the number on the first
   // save; later saves and downloads update the same record.
-  const [recordId,      setRecordId]      = useState(null)
-  const [invoiceNumber, setInvoiceNumber] = useState('')
+  const [recordId,      setRecordId]      = useState(initial?._id ?? null)
+  const [invoiceNumber, setInvoiceNumber] = useState(initial?.invoiceNumber ?? '')
 
   // Bill From
-  const [fromName,   setFromName]   = useState('')
-  const [fromEmail,  setFromEmail]  = useState('')
-  const [fromStreet, setFromStreet] = useState('')
-  const [fromCity,   setFromCity]   = useState('')
-  const [fromZip,    setFromZip]    = useState('')
+  const [fromName,   setFromName]   = useState(saved.fromName  ?? (isEdit ? '' : user?.businessName || user?.name || ''))
+  const [fromEmail,  setFromEmail]  = useState(saved.fromEmail ?? (isEdit ? '' : user?.email || ''))
+  const [fromStreet, setFromStreet] = useState(saved.fromStreet ?? '')
+  const [fromCity,   setFromCity]   = useState(saved.fromCity ?? '')
+  const [fromZip,    setFromZip]    = useState(saved.fromZip ?? '')
 
-  // Bill To
-  const [clientSearch, setClientSearch] = useState('')
+  // Bill To (the search box holds the client's email)
+  const [clientSearch, setClientSearch] = useState(saved.toEmail ?? '')
   const [showDropdown, setShowDropdown] = useState(false)
-  const [toName,       setToName]       = useState('')
-  const [toCompany,    setToCompany]    = useState('')
-  const [toPhone,      setToPhone]      = useState('')
-  const [toType,       setToType]       = useState('')
-  const [toStreet,     setToStreet]     = useState('')
-  const [toCity,       setToCity]       = useState('')
-  const [toZip,        setToZip]        = useState('')
+  const [toName,       setToName]       = useState(saved.toName ?? '')
+  const [toCompany,    setToCompany]    = useState(saved.toCompany ?? '')
+  const [toPhone,      setToPhone]      = useState(saved.toPhone ?? '')
+  // The client type isn't part of the document; it is saved as the record's subtitle.
+  const [toType,       setToType]       = useState(initial && initial.subtitle !== 'Invoice' ? initial.subtitle || '' : '')
+  const [toStreet,     setToStreet]     = useState(saved.toStreet ?? '')
+  const [toCity,       setToCity]       = useState(saved.toCity ?? '')
+  const [toZip,        setToZip]        = useState(saved.toZip ?? '')
   const searchRef = useRef(null)
 
   // Line items
-  const [items, setItems] = useState([
-    { desc: '', rate: '', qty: '' },
-  ])
+  const [items, setItems] = useState(() =>
+    Array.isArray(saved.items) && saved.items.length
+      ? saved.items.map(it => ({ desc: it.desc ?? '', rate: it.rate ?? '', qty: it.qty ?? '' }))
+      : [blankItem()])
 
   // Notes & tax
-  const [notes,   setNotes]   = useState('')
-  const [taxRate, setTaxRate] = useState(10)
+  const [notes,   setNotes]   = useState(saved.notes ?? '')
+  const [taxRate, setTaxRate] = useState(saved.taxRate ?? 10)
 
   // Computed totals
   const subtotal = items.reduce((s, it) => s + (parseFloat(it.rate) || 0) * (parseInt(it.qty) || 0), 0)
@@ -67,7 +92,7 @@ export default function InvoiceGenerator() {
     setItems(prev => prev.map((it, idx) => idx === i ? { ...it, [field]: val } : it))
   }
   function removeItem(i) { setItems(prev => prev.filter((_, idx) => idx !== i)) }
-  function addItem()     { setItems(prev => [...prev, { desc: '', rate: '', qty: '' }]) }
+  function addItem()     { setItems(prev => [...prev, blankItem()]) }
 
   // Validation
   const [invoiceErrors, setInvoiceErrors] = useState([])
@@ -211,8 +236,8 @@ export default function InvoiceGenerator() {
         {/* ── Header ── */}
         <header className="px-8 pt-10 pb-6 flex flex-col md:flex-row md:items-end justify-between gap-6 bg-[#0a0a0a]/80 backdrop-blur-sm sticky top-0 z-10 shrink-0">
           <div className="flex flex-col gap-2">
-            <h1 className="text-3xl font-bold tracking-tight text-[#f5f5f5]">Invoice Generator</h1>
-            <p className="text-slate-400">Generate and send professional invoices.</p>
+            <h1 className="text-3xl font-bold tracking-tight text-[#f5f5f5]">{isEdit ? `Edit Invoice ${invoiceNumber}` : 'Invoice Generator'}</h1>
+            <p className="text-slate-400">{isEdit ? 'Changes update this invoice in My Generations; the number stays the same.' : 'Generate and send professional invoices.'}</p>
           </div>
           <div className="flex flex-wrap items-center gap-3 shrink-0">
             <button
