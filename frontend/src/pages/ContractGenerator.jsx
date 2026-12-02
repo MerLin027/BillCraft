@@ -4,7 +4,7 @@ import { useApp } from '../context/useApp'
 import Sidebar from '../components/Sidebar'
 import useDialog from '../hooks/useDialog'
 import ContractBuilderEditor from './ContractBuilderEditor'
-import { getToken, API_BASE } from '../services/api'
+import { downloadDocument, documentPayload } from '../services/documents'
 
 const STATUS_CONFIG = {
   Draft:  { label: 'Draft',  pill: 'bg-[#2a2a2a] text-[#a3a3a3] border border-[#3a3a3a]',              text: 'text-[#a3a3a3]' },
@@ -151,44 +151,18 @@ export default function ContractGenerator() {
     setSelectedId(null)
   }
 
-  const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:4000'
-
   async function handleDownload(c) {
-    setDownloading(c._id || c.title)
+    const payload = documentPayload(c)
+    if (!payload) {
+      setActionError('This contract was saved without its details, so it can\'t be downloaded. Create it again to download it.')
+      return
+    }
+    setDownloading(c._id)
     setActionError('')
     try {
-      const payload = c.downloadPayload || {
-        contractTitle: c.title,
-        freelancerName: '',
-        freelancerEmail: '',
-        effectiveDate: c.date,
-        clientName: c.subtitle || c.title,
-        businessName: c.subtitle || c.title,
-        clientPhone: '',
-        businessType: c.subtitle || 'Service Agreement',
-        items: [{ desc: c.subtitle || 'Service', rate: 0, qty: 1 }],
-        deposit: 50, dueDate: 'Net 30',
-        milestones: false, lateFee: true, ipTransfer: true, portfolio: false,
-      }
-      const token = getToken()
-      const res = await fetch(`${API_BASE}/api/contracts/download`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
-        body: JSON.stringify(payload),
-      })
-      if (!res.ok) throw new Error(`Server ${res.status}`)
-      const blob = await res.blob()
-      const url = URL.createObjectURL(blob)
-      const a = document.createElement('a')
-      a.href = url
-      a.download = `Contract-${c.title || 'document'}.pdf`
-      a.click()
-      URL.revokeObjectURL(url)
+      await downloadDocument('contract', 'pdf', payload)
     } catch (err) {
-      setActionError(`Download failed: ${err?.message || 'Please ensure the backend is running.'}`)
+      setActionError(`Download failed: ${err.message}`)
     } finally {
       setDownloading(null)
     }

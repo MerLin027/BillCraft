@@ -2,8 +2,7 @@ import { useState, useRef, useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { useApp } from '../context/useApp'
 import Sidebar from '../components/Sidebar'
-
-const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:4000'
+import { downloadDocument, documentPayload, generationKind } from '../services/documents'
 
 // ── Status badge config — filled pills ────────────────────────────────────────
 const STATUS_CONFIG = {
@@ -148,8 +147,6 @@ export default function MyGenerations() {
     amount:        toAmountFromPayload(g),
     status:        g.status?.toLowerCase() || 'pending',
     statusOptions: g.type === 'Contract' ? ['active', 'expired'] : ['paid', 'pending', 'overdue'],
-    downloadKind:  g.downloadKind || ((g.type || '').toLowerCase() === 'contract' ? 'contract' : 'invoice'),
-    downloadPayload: g.downloadPayload,
   }))
   const [search, setSearch] = useState('')
   const [currentPage, setCurrentPage] = useState(1)
@@ -170,44 +167,20 @@ export default function MyGenerations() {
     }
   }
 
+  // Re-renders the saved document; the record's own number and status are used.
   async function handleDownload(row, format) {
-    const endpointMap = {
-      invoice: {
-        pdf: '/api/invoices/download',
-        word: '/api/invoices/word',
-      },
-      contract: {
-        pdf: '/api/contracts/download',
-        word: '/api/contracts/word',
-      },
-    }
-    // downloadKind may be 'invoice', 'invoice-pdf', 'invoice-word' or 'contract'
-    const kind = String(row.downloadKind || 'invoice').startsWith('contract') ? 'contract' : 'invoice'
-    const endpoint = endpointMap[kind]?.[format]
-    if (!endpoint || !row.downloadPayload) {
-      setDownloadError('This draft was saved before download data was available. Please open and save it again.')
+    const generation = generations.find(g => g._id === row._id)
+    const payload = documentPayload(generation)
+    if (!payload) {
+      setDownloadError('This document was saved without its details, so it can\'t be downloaded. Create it again to download it.')
       return
     }
     setDownloadError('')
-    setBusyDownloadId(`${row.id}:${format}`)
+    setBusyDownloadId(`${row._id}:${format}`)
     try {
-      const res = await fetch(`${API_BASE}${endpoint}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(row.downloadPayload),
-      })
-      if (!res.ok) throw new Error('Download failed')
-      const blob = await res.blob()
-      const ext = format === 'pdf' ? 'pdf' : 'docx'
-      const safeName = (row.title || row.id || 'document').replace(/[^\w.-]+/g, '_')
-      const url = URL.createObjectURL(blob)
-      const a = document.createElement('a')
-      a.href = url
-      a.download = `${safeName}.${ext}`
-      a.click()
-      URL.revokeObjectURL(url)
-    } catch {
-      setDownloadError('Download failed. Ensure backend is running on port 4000 and try again.')
+      await downloadDocument(generationKind(generation), format, payload)
+    } catch (err) {
+      setDownloadError(`Download failed: ${err.message}`)
     } finally {
       setBusyDownloadId('')
     }
@@ -335,19 +308,19 @@ export default function MyGenerations() {
                             className="px-3 py-1.5 rounded-md bg-transparent border border-[#2a2a2a] text-[#a3a3a3] hover:text-[#ef4444] hover:border-[#ef4444] text-xs font-medium transition-colors flex items-center gap-1"
                             title="Download PDF"
                             onClick={() => handleDownload(row, 'pdf')}
-                            disabled={busyDownloadId === `${row.id}:pdf`}
+                            disabled={busyDownloadId === `${row._id}:pdf`}
                           >
                             <span aria-hidden="true" className="material-symbols-outlined text-sm">picture_as_pdf</span>
-                            {busyDownloadId === `${row.id}:pdf` ? '...' : 'PDF'}
+                            {busyDownloadId === `${row._id}:pdf` ? '...' : 'PDF'}
                           </button>
                           <button
                             className="px-3 py-1.5 rounded-md bg-transparent border border-[#2a2a2a] text-[#a3a3a3] hover:text-[#22c55e] hover:border-[#22c55e] text-xs font-medium transition-colors flex items-center gap-1"
                             title="Download Word"
                             onClick={() => handleDownload(row, 'word')}
-                            disabled={busyDownloadId === `${row.id}:word`}
+                            disabled={busyDownloadId === `${row._id}:word`}
                           >
                             <span aria-hidden="true" className="material-symbols-outlined text-sm">description</span>
-                            {busyDownloadId === `${row.id}:word` ? '...' : 'Word'}
+                            {busyDownloadId === `${row._id}:word` ? '...' : 'Word'}
                           </button>
                         </div>
                       </td>

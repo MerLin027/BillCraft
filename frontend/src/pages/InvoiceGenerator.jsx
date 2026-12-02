@@ -2,15 +2,14 @@ import { useState, useRef, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useApp } from '../context/useApp'
 import Sidebar from '../components/Sidebar'
-
-const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:4000'
+import { downloadDocument, documentPayload } from '../services/documents'
 
 const inputUnderline =
   'w-full bg-transparent border-0 border-b border-[#2a2a2a] focus:border-[#22c55e] px-0 py-2 text-[#f5f5f5] placeholder-[#888888] focus:ring-0 outline-none transition-colors text-sm'
 
 export default function InvoiceGenerator() {
   const navigate = useNavigate()
-  const { addGeneration, clients, generations } = useApp()
+  const { addGeneration, updateGeneration, clients } = useApp()
 
   // Client search draws from the user's saved clients
   const allClients = clients.map(c => ({
@@ -25,9 +24,10 @@ export default function InvoiceGenerator() {
   // Invoice meta
   const [dateIssued, setDateIssued] = useState(new Date().toISOString().split('T')[0])
   const [dateDue,    setDateDue]    = useState('')
-  const invoiceCount = generations.filter(g => g.type === 'Invoice').length
-  const defaultInvoiceNum = 'INV-' + String(invoiceCount + 1).padStart(4, '0')
-  const [invoiceNumber, setInvoiceNumber] = useState(defaultInvoiceNum)
+  // One invoice = one saved record. The server assigns the number on the first
+  // save; later saves and downloads update the same record.
+  const [recordId,      setRecordId]      = useState(null)
+  const [invoiceNumber, setInvoiceNumber] = useState('')
 
   // Bill From
   const [fromName,   setFromName]   = useState('')
@@ -72,8 +72,10 @@ export default function InvoiceGenerator() {
   // Validation
   const [invoiceErrors, setInvoiceErrors] = useState([])
   const [savedToast,    setSavedToast]    = useState(false)
-  const [downloading,     setDownloading]   = useState(false)
-  const [downloadingWord,  setDownloadingWord] = useState(false)
+  // Which action is running ('save' | 'pdf' | 'word'); the ref blocks double-clicks
+  // that would otherwise create two records before the first save returns.
+  const [busy, setBusy] = useState(null)
+  const busyRef = useRef(false)
 
   function buildInvoicePayload() {
     return {
@@ -107,114 +109,71 @@ export default function InvoiceGenerator() {
     return errs.length === 0
   }
 
-  // Await addGeneration so we can read the server-assigned invoiceNumber
-  async function handleSaveDraft() {
-    if (!clientSearch.trim() && !toCompany.trim()) {
-      setInvoiceErrors(['Client name / email is required to save a draft.'])
-      return
-    }
-    setInvoiceErrors([])
-    const title = toName.trim() || toCompany.trim() || clientSearch.trim() || 'Untitled Invoice'
-    const result = await addGeneration({
-      title,
+  // Saves the invoice: the first call creates the record (and gets its number
+  // from the server); later calls update the same record.
+  async function saveInvoice() {
+    const data = {
+      title: toName.trim() || toCompany.trim() || clientSearch.trim() || 'Untitled Invoice',
       subtitle: toType || 'Invoice',
-      type: 'Invoice',
       typeIcon: 'receipt_long',
       amount: fmt(totalDue),
-      status: 'Pending',
       downloadKind: 'invoice',
       downloadPayload: buildInvoicePayload(),
-    })
+    }
+    const result = recordId
+      ? await updateGeneration(recordId, data)
+      : await addGeneration({ ...data, type: 'Invoice', status: 'Pending' })
     if (!result.ok) {
       setInvoiceErrors([
         result.isNetworkError
-          ? 'Server offline — draft not saved to database.'
-          : result.error || 'Failed to save draft.',
+          ? 'Server offline — the invoice was not saved.'
+          : result.error || 'Could not save the invoice.',
       ])
+      return null
+    }
+    setRecordId(result.generation._id)
+    setInvoiceNumber(result.generation.invoiceNumber || '')
+    return result.generation
+  }
+
+  // Runs one action at a time.
+  async function runExclusive(kind, task) {
+    if (busyRef.current) return
+    busyRef.current = true
+    setBusy(kind)
+    try {
+      await task()
+    } finally {
+      busyRef.current = false
+      setBusy(null)
+    }
+  }
+
+  function handleSaveDraft() {
+    if (!clientSearch.trim() && !toCompany.trim()) {
+      setInvoiceErrors(['Enter a client before saving.'])
       return
     }
-    if (result.generation?.invoiceNumber) {
-      setInvoiceNumber(result.generation.invoiceNumber)  // show the server-assigned number
-    }
-    setSavedToast(true)
-    setTimeout(() => setSavedToast(false), 2000)
+    setInvoiceErrors([])
+    runExclusive('save', async () => {
+      if (!(await saveInvoice())) return
+      setSavedToast(true)
+      setTimeout(() => setSavedToast(false), 2500)
+    })
   }
 
-  async function handleDownloadPDF() {
+  // Saves first, so the downloaded file carries the saved invoice number.
+  function handleDownload(format) {
     if (!validateInvoice()) return
-    setDownloading(true)
-    try {
-      const payload = buildInvoicePayload()
-      const res = await fetch(`${API_BASE}/api/invoices/download`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      })
-      if (!res.ok) throw new Error(`Server returned ${res.status}`)
-      const blob = await res.blob()
-      const url = URL.createObjectURL(blob)
-      const a = document.createElement('a')
-      a.href = url
-      a.download = `${invoiceNumber}-${toCompany || clientSearch || 'invoice'}.pdf`
-      a.click()
-      URL.revokeObjectURL(url)
-      // Save the generation and read back the server-assigned invoiceNumber
-      const result = await addGeneration({
-        title: toName || toCompany || clientSearch || 'Invoice',
-        subtitle: toType || 'Invoice',
-        type: 'Invoice',
-        typeIcon: 'receipt_long',
-        amount: fmt(totalDue),
-        status: 'Pending',
-        downloadKind: 'invoice-pdf',
-        downloadPayload: buildInvoicePayload(),
-      })
-      if (result?.ok && result.generation?.invoiceNumber) {
-        setInvoiceNumber(result.generation.invoiceNumber)
+    runExclusive(format, async () => {
+      const generation = await saveInvoice()
+      if (!generation) return
+      try {
+        await downloadDocument('invoice', format, documentPayload(generation))
+      } catch (err) {
+        setInvoiceErrors([`Saved, but the download failed: ${err.message}`])
       }
-    } catch (err) {
-      setInvoiceErrors([`Download failed. ${err?.message || 'Please ensure backend is running.'}`])
-    } finally {
-      setDownloading(false)
-    }
-  }
-
-  async function handleSaveWord() {
-    if (!validateInvoice()) return
-    setDownloadingWord(true)
-    try {
-      const payload = buildInvoicePayload()
-      const res = await fetch(`${API_BASE}/api/invoices/word`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      })
-      if (!res.ok) throw new Error(`Server returned ${res.status}`)
-      const blob = await res.blob()
-      const url = URL.createObjectURL(blob)
-      const a = document.createElement('a')
-      a.href = url
-      a.download = `${invoiceNumber}-${toCompany || clientSearch || 'invoice'}.docx`
-      a.click()
-      URL.revokeObjectURL(url)
-      const result = await addGeneration({
-        title: toName || toCompany || clientSearch || 'Invoice',
-        subtitle: toType || 'Invoice',
-        type: 'Invoice',
-        typeIcon: 'receipt_long',
-        amount: fmt(totalDue),
-        status: 'Pending',
-        downloadKind: 'invoice-word',
-        downloadPayload: buildInvoicePayload(),
-      })
-      if (result?.ok && result.generation?.invoiceNumber) {
-        setInvoiceNumber(result.generation.invoiceNumber)
-      }
-    } catch (err) {
-      setInvoiceErrors([`Download failed. ${err?.message || 'Please ensure backend is running.'}`])
-    } finally {
-      setDownloadingWord(false)
-    }
+    })
   }
 
   function selectClient(c) {
@@ -259,25 +218,26 @@ export default function InvoiceGenerator() {
             <button
               className="flex items-center gap-1.5 whitespace-nowrap rounded-lg min-h-11 md:min-h-9 px-3 border border-[#2a2a2a] text-[#a3a3a3] hover:text-white hover:border-[#3a3a3a] text-sm font-medium transition-colors bg-transparent"
               onClick={handleSaveDraft}
+              disabled={busy !== null}
             >
               <span aria-hidden="true" className="material-symbols-outlined text-lg">save</span>
-              <span>Save Draft</span>
+              <span>{busy === 'save' ? 'Saving…' : 'Save Draft'}</span>
             </button>
             <button
-              className="flex items-center gap-1.5 whitespace-nowrap rounded-lg min-h-11 md:min-h-9 px-4 md:px-5 bg-[#22c55e] text-[#0a0a0a] text-sm font-bold hover:bg-green-400 transition-colors shadow-lg shadow-[#22c55e]/20"
-              onClick={handleSaveWord}
-              disabled={downloadingWord}
+              className="flex items-center gap-1.5 whitespace-nowrap rounded-lg min-h-11 md:min-h-9 px-4 md:px-5 bg-[#22c55e] text-[#0a0a0a] text-sm font-bold hover:bg-green-400 transition-colors shadow-lg shadow-[#22c55e]/20 disabled:opacity-70"
+              onClick={() => handleDownload('word')}
+              disabled={busy !== null}
             >
               <span aria-hidden="true" className="material-symbols-outlined text-lg">description</span>
-              <span>{downloadingWord ? 'Generating…' : 'Save as Word'}</span>
+              <span>{busy === 'word' ? 'Generating…' : 'Save as Word'}</span>
             </button>
             <button
-              className="flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg min-h-11 md:min-h-9 px-4 md:px-5 bg-[#22c55e] text-[#0a0a0a] text-sm font-bold hover:bg-green-400 transition-colors shadow-lg shadow-[#22c55e]/20"
-              onClick={handleDownloadPDF}
-              disabled={downloading}
+              className="flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg min-h-11 md:min-h-9 px-4 md:px-5 bg-[#22c55e] text-[#0a0a0a] text-sm font-bold hover:bg-green-400 transition-colors shadow-lg shadow-[#22c55e]/20 disabled:opacity-70"
+              onClick={() => handleDownload('pdf')}
+              disabled={busy !== null}
             >
               <span aria-hidden="true" className="material-symbols-outlined text-lg">download</span>
-              <span>{downloading ? 'Generating…' : 'Download as PDF'}</span>
+              <span>{busy === 'pdf' ? 'Generating…' : 'Download as PDF'}</span>
             </button>
           </div>
         </header>
@@ -293,7 +253,7 @@ export default function InvoiceGenerator() {
         {savedToast && (
           <div className="mx-8 mt-0 mb-2 flex items-center gap-2 bg-[#22c55e]/10 border border-[#22c55e]/30 rounded-lg px-4 py-2.5">
             <span aria-hidden="true" className="material-symbols-outlined text-[14px] text-[#22c55e]">check_circle</span>
-            <p className="text-xs text-[#22c55e] font-medium">Draft saved! Redirecting to My Generations…</p>
+            <p className="text-xs text-[#22c55e] font-medium">Saved to My Generations.</p>
           </div>
         )}
 
@@ -309,16 +269,13 @@ export default function InvoiceGenerator() {
                 <div className="w-full lg:w-auto flex flex-col gap-4 min-w-[300px]">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="flex flex-col gap-1.5">
-                      <label htmlFor="inv-number" className="text-xs font-bold text-[#888888] uppercase tracking-wider">Invoice #</label>
-                      <div className="relative">
-                        <span aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 text-[#888888] material-symbols-outlined text-[18px]">tag</span>
-                        <input
-                          className="w-full bg-[#0a0a0a] border border-[#2a2a2a] rounded-lg h-10 pl-9 pr-3 text-[#f5f5f5] font-mono text-sm focus:ring-1 focus:ring-[#22c55e] focus:border-[#22c55e] outline-none"
-                          id="inv-number"
-                          type="text"
-                          value={invoiceNumber}
-                          onChange={e => setInvoiceNumber(e.target.value)}
-                        />
+                      <span className="text-xs font-bold text-[#888888] uppercase tracking-wider">Invoice #</span>
+                      {/* Assigned by the server on the first save, so numbers are unique and never reused. */}
+                      <div className="h-10 flex items-center gap-2 px-3 rounded-lg bg-[#0a0a0a] border border-[#2a2a2a] text-sm">
+                        <span aria-hidden="true" className="text-[#888888] material-symbols-outlined text-[18px]">tag</span>
+                        {invoiceNumber
+                          ? <span className="font-mono text-[#f5f5f5]">{invoiceNumber}</span>
+                          : <span className="text-[#888888]">Assigned when saved</span>}
                       </div>
                     </div>
                     <div className="flex flex-col gap-1.5">

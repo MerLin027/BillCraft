@@ -11,6 +11,33 @@ router.use(auth)
 const ALLOWED_STATUSES = new Set(['pending', 'paid', 'overdue', 'active', 'expired', 'draft', 'sent', 'signed'])
 const isValidStatus = (s) => typeof s === 'string' && ALLOWED_STATUSES.has(s.toLowerCase())
 const optString = (v, max) => v === undefined || v === null || (typeof v === 'string' && v.length <= max)
+const isPlainObject = (v) => typeof v === 'object' && v !== null && !Array.isArray(v)
+
+/**
+ * Validates the editable fields shared by create (POST) and update (PATCH).
+ * `title` is required on create; on update every field is optional.
+ * Returns an error message, or null when the body is valid.
+ */
+function fieldProblem(body, { create }) {
+  const { title, subtitle, typeIcon, amount, status, downloadKind, downloadPayload } = body
+  if (create || title !== undefined) {
+    if (typeof title !== 'string' || !title.trim() || title.length > 200) return 'Title is required.'
+  }
+  if (!optString(subtitle, 300) || !optString(typeIcon, 50) || !optString(amount, 50) || !optString(downloadKind, 30)) {
+    return 'Invalid field value.'
+  }
+  if (status !== undefined && !isValidStatus(status)) return 'Invalid status.'
+  if (downloadPayload !== undefined && !isPlainObject(downloadPayload)) return 'downloadPayload must be an object.'
+  return null
+}
+
+/**
+ * The saved form data is what My Generations re-renders, so the document
+ * number in it must be the record's own (server-assigned) number, never one
+ * the client guessed or typed.
+ */
+const stampPayload = (payload, invoiceNumber) =>
+  invoiceNumber ? { ...payload, invoiceNumber } : payload
 
 // ── Helper: next invoice number for this user ────────────────────────────────
 // An atomic $inc on the user's counter gives every request a unique number,
@@ -50,27 +77,19 @@ router.get('/', async (req, res) => {
 
 // ── POST /api/generations ─────────────────────────────────────────────────────
 router.post('/', async (req, res) => {
+  const body = req.body ?? {}
+  if (!isPlainObject(body)) return res.status(400).json({ error: 'Request body must be a JSON object.' })
   const {
     title, subtitle, type, typeIcon,
     amount, status, downloadKind, downloadPayload,
-  } = req.body ?? {}
+  } = body
 
-  if (typeof title !== 'string' || !title.trim() || title.length > 200) {
-    return res.status(400).json({ error: 'Title is required.' })
-  }
   if (!type)          return res.status(400).json({ error: 'Type (Invoice | Contract) is required.' })
   if (!['Invoice', 'Contract'].includes(type)) {
     return res.status(400).json({ error: 'Type must be Invoice or Contract.' })
   }
-  if (!optString(subtitle, 300) || !optString(typeIcon, 50) || !optString(amount, 50) || !optString(downloadKind, 30)) {
-    return res.status(400).json({ error: 'Invalid field value.' })
-  }
-  if (status !== undefined && !isValidStatus(status)) {
-    return res.status(400).json({ error: 'Invalid status.' })
-  }
-  if (downloadPayload !== undefined && (typeof downloadPayload !== 'object' || downloadPayload === null || Array.isArray(downloadPayload))) {
-    return res.status(400).json({ error: 'downloadPayload must be an object.' })
-  }
+  const problem = fieldProblem(body, { create: true })
+  if (problem) return res.status(400).json({ error: problem })
 
   try {
     // Auto-assign invoice number only for Invoices
@@ -85,8 +104,8 @@ router.post('/', async (req, res) => {
       typeIcon:        typeIcon  || (type === 'Invoice' ? 'receipt_long' : 'gavel'),
       amount:          amount    || '$0.00',
       status:          status    || 'Pending',
-      downloadKind:    downloadKind || 'invoice',
-      downloadPayload: downloadPayload || {},
+      downloadKind:    downloadKind || (type === 'Invoice' ? 'invoice' : 'contract'),
+      downloadPayload: stampPayload(downloadPayload || {}, invoiceNumber),
     })
 
     res.status(201).json({ generation })
@@ -96,24 +115,31 @@ router.post('/', async (req, res) => {
 })
 
 // ── PATCH /api/generations/:id ───────────────────────────────────────────────
-// Update editable fields (title, subtitle) of a generation
+// Update a saved document: any of title, subtitle, typeIcon, amount, status,
+// downloadKind, downloadPayload. The type and invoice number never change.
 router.patch('/:id', async (req, res) => {
-  const { title, subtitle } = req.body ?? {}
-  if (typeof title !== 'string' || !title.trim() || title.length > 200) {
-    return res.status(400).json({ error: 'Title is required.' })
-  }
-  if (!optString(subtitle, 300)) return res.status(400).json({ error: 'Invalid subtitle.' })
+  const body = req.body ?? {}
+  if (!isPlainObject(body)) return res.status(400).json({ error: 'Request body must be a JSON object.' })
+  const problem = fieldProblem(body, { create: false })
+  if (problem) return res.status(400).json({ error: problem })
 
   try {
-    const generation = await Generation.findOneAndUpdate(
-      { _id: req.params.id, userId: req.userId },
-      {
-        ...(title    && { title:    title.trim() }),
-        ...(subtitle !== undefined && { subtitle: subtitle?.trim() || '' }),
-      },
-      { new: true }
-    )
+    const generation = await Generation.findOne({ _id: req.params.id, userId: req.userId })
     if (!generation) return res.status(404).json({ error: 'Generation not found.' })
+
+    const { title, subtitle, typeIcon, amount, status, downloadKind, downloadPayload } = body
+    if (title !== undefined)        generation.title        = title.trim()
+    if (subtitle !== undefined)     generation.subtitle     = subtitle?.trim() || ''
+    if (typeIcon)                   generation.typeIcon     = typeIcon
+    if (amount)                     generation.amount       = amount
+    if (status !== undefined)       generation.status       = status
+    if (downloadKind)               generation.downloadKind = downloadKind
+    if (downloadPayload !== undefined) {
+      generation.downloadPayload = stampPayload(downloadPayload, generation.invoiceNumber)
+      generation.markModified('downloadPayload')
+    }
+
+    await generation.save()
     res.json({ generation })
   } catch (err) {
     sendDbError(res, err, '[PATCH generations/:id]', 'Generation not found.')

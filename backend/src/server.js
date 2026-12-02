@@ -67,6 +67,8 @@ app.use(cors({
     }
     return callback(corsRejection())
   },
+  // Lets the browser read the server's filename for document downloads.
+  exposedHeaders: ['Content-Disposition'],
 }))
 
 // A rejected origin is the caller's problem (403), not a server failure (500).

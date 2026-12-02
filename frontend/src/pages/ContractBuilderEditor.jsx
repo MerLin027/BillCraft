@@ -2,8 +2,7 @@ import { useState, useRef, useEffect } from 'react'
 import Sidebar from '../components/Sidebar'
 import { useApp } from '../context/useApp'
 import Checkbox from '../components/Checkbox'
-
-const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:4000'
+import { downloadDocument, documentPayload } from '../services/documents'
 
 
 const inputClass =
@@ -67,7 +66,7 @@ const sectionLabel = (icon, text) => (
 )
 
 export default function ContractBuilderEditor({ onBack }) {
-  const { addGeneration, clients, user } = useApp()
+  const { addGeneration, updateGeneration, clients, user } = useApp()
   // Client search draws from the user's saved clients
   const allClients = clients.map(c => ({
     name: c.name || '', email: c.email || '',
@@ -75,8 +74,11 @@ export default function ContractBuilderEditor({ onBack }) {
     phone: c.phone || '', type: c.industry || '',
   }))
 
-  const [downloading, setDownloading] = useState(false)
-  const [downloadingWord, setDownloadingWord] = useState(false)
+  // The saved record this editor writes to (null until the first save).
+  const [recordId, setRecordId] = useState(null)
+  // Which action is running ('save' | 'pdf' | 'word'); the ref blocks double-clicks.
+  const [busy, setBusy] = useState(null)
+  const busyRef = useRef(false)
   const [contractError, setContractError] = useState('')
   const [savedToast, setSavedToast] = useState(false)
   // Freelancer
@@ -158,94 +160,74 @@ export default function ContractBuilderEditor({ onBack }) {
     }
   }
 
-  async function handleSaveDraft() {
-    if (!clientName.trim() && !businessName.trim() && !clientSearch.trim()) {
-      setContractError('Client details are required to save a draft.')
-      return
-    }
-    setContractError('')
-    const title = businessName.trim() || clientName.trim() || clientSearch.trim() || 'Untitled Contract'
-    const result = await addGeneration({
-      title,
+  // Saves the contract: the first call creates the record, later calls update
+  // the same record (so downloads never create duplicates).
+  async function saveContract() {
+    const data = {
+      title: businessName.trim() || clientName.trim() || clientSearch.trim() || 'Untitled Contract',
       subtitle: businessType || 'Service Agreement',
-      type: 'Contract',
-      typeIcon: 'contract',
-      date: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
-      dateRed: false,
+      typeIcon: 'gavel',
       amount: fmtMoney(total),
-      status: 'pending',
-      statusOptions: ['paid', 'pending', 'overdue'],
       downloadKind: 'contract',
       downloadPayload: buildContractPayload(),
-    })
+    }
+    const result = recordId
+      ? await updateGeneration(recordId, data)
+      : await addGeneration({ ...data, type: 'Contract', status: 'pending' })
     if (!result.ok) {
       setContractError(
         result.isNetworkError
-          ? 'Server offline — draft not saved to database.'
-          : result.error || 'Failed to save draft.'
+          ? 'Server offline — the contract was not saved.'
+          : result.error || 'Could not save the contract.'
       )
-      return
+      return null
     }
-    setSavedToast(true)
-    setTimeout(() => setSavedToast(false), 2000)
+    setRecordId(result.generation._id)
+    return result.generation
   }
 
-  async function handleSaveWord() {
+  // Runs one action at a time.
+  async function runExclusive(kind, task) {
+    if (busyRef.current) return
+    busyRef.current = true
+    setBusy(kind)
+    try {
+      await task()
+    } finally {
+      busyRef.current = false
+      setBusy(null)
+    }
+  }
+
+  function handleSaveDraft() {
+    if (!clientName.trim() && !businessName.trim() && !clientSearch.trim()) {
+      setContractError('Enter the client before saving.')
+      return
+    }
+    setContractError('')
+    runExclusive('save', async () => {
+      if (!(await saveContract())) return
+      setSavedToast(true)
+      setTimeout(() => setSavedToast(false), 2500)
+    })
+  }
+
+  // Saves first, so every downloaded contract is also in My Generations.
+  function handleDownload(format) {
     if (!freelancerName.trim() || !clientName.trim()) {
       setContractError('Freelancer name and client name are required.')
       return
     }
     setContractError('')
-    setDownloadingWord(true)
-    try {
-      const payload = buildContractPayload()
-      const res = await fetch(`${API_BASE}/api/contracts/word`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      })
-      if (!res.ok) throw new Error(`Server returned ${res.status}`)
-      const blob = await res.blob()
-      const url = URL.createObjectURL(blob)
-      const a = document.createElement('a')
-      a.href = url
-      a.download = `Contract-${clientName || businessName || 'client'}.docx`
-      a.click()
-      URL.revokeObjectURL(url)
-    } catch (err) {
-      setContractError(`Download failed. ${err?.message || 'Please ensure backend is running.'}`)
-    } finally {
-      setDownloadingWord(false)
-    }
-  }
-
-  async function handleDownloadPDF() {
-    if (!freelancerName.trim() || !clientName.trim()) {
-      setContractError('Freelancer name and client name are required.')
-      return
-    }
-    setContractError('')
-    setDownloading(true)
-    try {
-      const payload = buildContractPayload()
-      const res = await fetch(`${API_BASE}/api/contracts/download`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      })
-      if (!res.ok) throw new Error(`Server returned ${res.status}`)
-      const blob = await res.blob()
-      const url = URL.createObjectURL(blob)
-      const a = document.createElement('a')
-      a.href = url
-      a.download = `Contract-${clientName || businessName || 'client'}.pdf`
-      a.click()
-      URL.revokeObjectURL(url)
-    } catch (err) {
-      setContractError(`Download failed. ${err?.message || 'Please ensure backend is running.'}`)
-    } finally {
-      setDownloading(false)
-    }
+    runExclusive(format, async () => {
+      const generation = await saveContract()
+      if (!generation) return
+      try {
+        await downloadDocument('contract', format, documentPayload(generation))
+      } catch (err) {
+        setContractError(`Saved, but the download failed: ${err.message}`)
+      }
+    })
   }
 
   const Toggle = ({ checked, onChange }) => (
@@ -294,8 +276,9 @@ export default function ContractBuilderEditor({ onBack }) {
             <button
               className="flex items-center justify-center rounded-lg h-9 px-5 bg-[#22c55e] text-[#0a0a0a] text-sm font-bold hover:bg-green-400 transition-colors shadow-lg shadow-[#22c55e]/20"
               onClick={handleSaveDraft}
+              disabled={busy !== null}
             >
-              Save
+              {busy === 'save' ? 'Saving…' : 'Save'}
             </button>
           </div>
         </header>
@@ -558,26 +541,26 @@ export default function ContractBuilderEditor({ onBack }) {
 
             {/* Bottom action bar — always visible, never scrolls away */}
             <div className="shrink-0 bg-[#111111] border-t border-[#2a2a2a] px-6 py-3.5 flex items-center justify-between">
-              <span className="text-xs text-slate-500">Auto-saved 2m ago</span>
+              <span className="text-xs text-slate-500">{recordId ? 'Saved in My Generations' : 'Not saved yet'}</span>
               <div className="flex items-center gap-3">
                 <button
                   className="flex items-center gap-2 rounded-lg h-9 px-4 border border-[#2a2a2a] text-[#f5f5f5] text-sm font-semibold bg-transparent hover:bg-white/5 transition-colors disabled:opacity-60"
-                  onClick={handleSaveWord}
-                  disabled={downloadingWord}
+                  onClick={() => handleDownload('word')}
+                  disabled={busy !== null}
                 >
                   <span aria-hidden="true" className="material-symbols-outlined text-base">description</span>
-                  {downloadingWord ? 'Generating…' : 'Word'}
+                  {busy === 'word' ? 'Generating…' : 'Word'}
                 </button>
                 {contractError && (
                   <span className="text-xs text-red-400">{contractError}</span>
                 )}
                 <button
                   className="flex items-center gap-2 rounded-lg h-9 px-5 bg-[#22c55e] text-[#0a0a0a] text-sm font-bold hover:bg-green-400 shadow-lg shadow-[#22c55e]/20 transition active:scale-95 disabled:opacity-60"
-                  onClick={handleDownloadPDF}
-                  disabled={downloading}
+                  onClick={() => handleDownload('pdf')}
+                  disabled={busy !== null}
                 >
                   <span aria-hidden="true" className="material-symbols-outlined text-base">download</span>
-                  {downloading ? 'Generating…' : 'Download PDF'}
+                  {busy === 'pdf' ? 'Generating…' : 'Download PDF'}
                 </button>
               </div>
             </div>
