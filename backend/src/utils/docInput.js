@@ -58,6 +58,7 @@ function items(body) {
     const desc = text(it, 'desc', '')
     const qty  = Math.max(0, Math.trunc(number(it, 'qty', 0)))
     const rate = number(it, 'rate', 0)
+    if (rate < 0) throw new DocInputError(`Line item ${i + 1}: the rate can't be negative.`)
     return { desc, qty, rate }
   })
 }

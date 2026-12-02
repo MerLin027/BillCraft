@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { useApp } from '../context/useApp'
 import Sidebar from '../components/Sidebar'
 import StatusMenu from '../components/StatusMenu'
+import useDialog from '../hooks/useDialog'
 import { downloadDocument, documentPayload, generationKind } from '../services/documents'
 
 function toAmountFromPayload(g) {
@@ -16,16 +17,20 @@ function toAmountFromPayload(g) {
 
 // ── Main component ────────────────────────────────────────────────────────────
 export default function MyGenerations() {
-  const { generations, updateGenerationStatus } = useApp()
+  const { generations, updateGenerationStatus, deleteGeneration } = useApp()
   const [downloadError, setDownloadError] = useState('')
   const [busyDownloadId, setBusyDownloadId] = useState('')
+  // Row waiting for delete confirmation (null = dialog closed)
+  const [toDelete, setToDelete] = useState(null)
+  const [deleting, setDeleting] = useState(false)
+  const deleteDialogRef = useDialog(Boolean(toDelete), () => setToDelete(null))
 
   // Map saved generations to table rows (keyed by MongoDB _id)
   const allRows = generations.map(g => ({
     _id:           g._id,
-    id:            g.invoiceNumber || g._id,  // display label
+    id:            g.invoiceNumber || '—',  // contracts have no number
     title:         g.title,
-    subtitle:      g.subtitle || 'Invoice',
+    subtitle:      g.subtitle || g.type || 'Invoice',
     type:          g.type || 'Invoice',
     typeIcon:      g.typeIcon || 'receipt_long',
     date:          g.date || (g.createdAt ? new Date(g.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '-'),
@@ -42,9 +47,11 @@ export default function MyGenerations() {
     r.title.toLowerCase().includes(search.toLowerCase())
   )
   const totalPages  = Math.max(1, Math.ceil(filteredRows.length / PER_PAGE))
-  const pageStart   = Math.min((currentPage - 1) * PER_PAGE + 1, filteredRows.length || 1)
-  const pageEnd     = Math.min(currentPage * PER_PAGE, filteredRows.length)
-  const pagedRows   = filteredRows.slice((currentPage - 1) * PER_PAGE, currentPage * PER_PAGE)
+  // Stay on a real page when rows disappear (delete, search).
+  const page        = Math.min(currentPage, totalPages)
+  const pageStart   = Math.min((page - 1) * PER_PAGE + 1, filteredRows.length || 1)
+  const pageEnd     = Math.min(page * PER_PAGE, filteredRows.length)
+  const pagedRows   = filteredRows.slice((page - 1) * PER_PAGE, page * PER_PAGE)
 
   // Update the status through the API using the MongoDB _id
   async function handleStatusChange(row, newStatus) {
@@ -52,6 +59,18 @@ export default function MyGenerations() {
     const result = await updateGenerationStatus(row._id, newStatus)
     if (!result.ok) {
       setDownloadError(result.isNetworkError ? 'Server offline — status not saved.' : `Status not saved: ${result.error}`)
+    }
+  }
+
+  async function confirmDelete() {
+    if (!toDelete) return
+    setDeleting(true)
+    setDownloadError('')
+    const result = await deleteGeneration(toDelete._id)
+    setDeleting(false)
+    setToDelete(null)
+    if (!result.ok) {
+      setDownloadError(result.isNetworkError ? 'Server offline — nothing was deleted.' : `Could not delete: ${result.error}`)
     }
   }
 
@@ -136,7 +155,7 @@ export default function MyGenerations() {
                     <th className="px-6 py-4 font-semibold text-[#22c55e]">Date</th>
                     <th className="px-6 py-4 font-semibold text-[#22c55e]">Amount</th>
                     <th className="px-6 py-4 font-semibold text-[#22c55e]">Status</th>
-                    <th className="px-6 py-4 font-semibold text-right text-[#22c55e]">Download</th>
+                    <th className="px-6 py-4 font-semibold text-right text-[#22c55e]">Actions</th>
                   </tr>
                 </thead>
 
@@ -189,7 +208,7 @@ export default function MyGenerations() {
                         />
                       </td>
 
-                      {/* Download */}
+                      {/* Actions */}
                       <td className="px-6 py-4 text-right">
                         <div className="flex items-center justify-end gap-2">
                           <Link
@@ -201,7 +220,7 @@ export default function MyGenerations() {
                             Edit
                           </Link>
                           <button
-                            className="px-3 py-1.5 rounded-md bg-transparent border border-[#2a2a2a] text-[#a3a3a3] hover:text-[#ef4444] hover:border-[#ef4444] text-xs font-medium transition-colors flex items-center gap-1"
+                            className="px-3 py-1.5 rounded-md bg-transparent border border-[#2a2a2a] text-[#a3a3a3] hover:text-[#22c55e] hover:border-[#22c55e] text-xs font-medium transition-colors flex items-center gap-1"
                             title="Download PDF"
                             onClick={() => handleDownload(row, 'pdf')}
                             disabled={busyDownloadId === `${row._id}:pdf`}
@@ -217,6 +236,14 @@ export default function MyGenerations() {
                           >
                             <span aria-hidden="true" className="material-symbols-outlined text-sm">description</span>
                             {busyDownloadId === `${row._id}:word` ? '...' : 'Word'}
+                          </button>
+                          <button
+                            className="size-8 rounded-md bg-transparent border border-[#2a2a2a] text-[#a3a3a3] hover:text-[#ef4444] hover:border-[#ef4444] transition-colors flex items-center justify-center"
+                            aria-label={`Delete ${row.title}`}
+                            title="Delete"
+                            onClick={() => setToDelete(row)}
+                          >
+                            <span aria-hidden="true" className="material-symbols-outlined text-sm">delete</span>
                           </button>
                         </div>
                       </td>
@@ -236,8 +263,8 @@ export default function MyGenerations() {
               <div className="flex items-center gap-2">
                 <button
                   aria-label="Previous page"
-                  disabled={currentPage === 1}
-                  onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+                  disabled={page === 1}
+                  onClick={() => setCurrentPage(Math.max(1, page - 1))}
                   className="size-11 md:size-8 flex items-center justify-center rounded-lg border border-[#2a2a2a] text-[#a3a3a3] hover:bg-[#2a2a2a] hover:text-white transition-colors disabled:opacity-50"
                 >
                   <span aria-hidden="true" className="material-symbols-outlined text-sm">chevron_left</span>
@@ -247,9 +274,9 @@ export default function MyGenerations() {
                     key={p}
                     onClick={() => setCurrentPage(p)}
                     aria-label={`Page ${p}`}
-                    aria-current={p === currentPage ? "page" : undefined}
+                    aria-current={p === page ? "page" : undefined}
                     className={`size-11 md:size-8 flex items-center justify-center rounded-lg text-sm font-bold ${
-                      p === currentPage
+                      p === page
                         ? 'bg-[#22c55e] text-white border border-[#22c55e]'
                         : 'border border-[#2a2a2a] text-[#a3a3a3] hover:bg-[#2a2a2a] hover:text-white transition-colors'
                     }`}
@@ -257,8 +284,8 @@ export default function MyGenerations() {
                 ))}
                 <button
                   aria-label="Next page"
-                  disabled={currentPage === totalPages}
-                  onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+                  disabled={page === totalPages}
+                  onClick={() => setCurrentPage(Math.min(totalPages, page + 1))}
                   className="size-11 md:size-8 flex items-center justify-center rounded-lg border border-[#2a2a2a] text-[#a3a3a3] hover:bg-[#2a2a2a] hover:text-white transition-colors disabled:opacity-50"
                 >
                   <span aria-hidden="true" className="material-symbols-outlined text-sm">chevron_right</span>
@@ -268,6 +295,49 @@ export default function MyGenerations() {
           </div>
         </div>
       </main>
+
+      {/* ── Delete confirmation ── */}
+      {toDelete && (
+        <div className="fixed inset-0 flex items-center justify-center z-50">
+          <div aria-hidden="true" className="absolute inset-0 bg-black/80 backdrop-blur-sm" onClick={() => !deleting && setToDelete(null)} />
+          <div
+            ref={deleteDialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="delete-generation-title"
+            aria-describedby="delete-generation-desc"
+            tabIndex={-1}
+            className="relative bg-[#1a1a1a] w-[calc(100%-2rem)] md:max-w-md mx-auto rounded-xl shadow-2xl border border-[#2a2a2a] p-6 text-center"
+          >
+            <div className="w-14 h-14 rounded-full bg-red-900/20 flex items-center justify-center mx-auto mb-4 border border-red-900/30">
+              <span aria-hidden="true" className="material-symbols-outlined text-3xl text-red-500">delete</span>
+            </div>
+            <h2 id="delete-generation-title" className="text-xl font-bold text-white mb-2">
+              Delete this {toDelete.kind}?
+            </h2>
+            <p id="delete-generation-desc" className="text-[#a3a3a3] text-sm mb-6">
+              <span className="text-white font-semibold">{toDelete.id !== '—' ? `${toDelete.id} · ` : ''}{toDelete.title}</span> will be
+              permanently deleted. {toDelete.kind === 'invoice' ? 'Its invoice number will not be reused. ' : ''}This can't be undone.
+            </p>
+            <div className="flex justify-center gap-3">
+              <button
+                className="px-4 py-2 bg-transparent border border-[#2a2a2a] text-[#a3a3a3] rounded-lg text-sm font-semibold hover:bg-[#0a0a0a] hover:text-white transition-colors w-28"
+                onClick={() => setToDelete(null)}
+                disabled={deleting}
+              >
+                Cancel
+              </button>
+              <button
+                className="px-4 py-2 bg-[#ef4444] text-white rounded-lg text-sm font-semibold hover:bg-red-600 transition-colors shadow-md shadow-red-500/20 w-28 disabled:opacity-70"
+                onClick={confirmDelete}
+                disabled={deleting}
+              >
+                {deleting ? 'Deleting…' : 'Delete'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

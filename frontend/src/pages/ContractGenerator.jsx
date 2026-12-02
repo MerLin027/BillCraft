@@ -6,6 +6,7 @@ import useDialog from '../hooks/useDialog'
 import ContractBuilderEditor from './ContractBuilderEditor'
 import EditorNotice from '../components/EditorNotice'
 import StatusMenu from '../components/StatusMenu'
+import { entityTypeLabel } from '../constants/entityTypes'
 import { downloadDocument, documentPayload } from '../services/documents'
 
 export default function ContractGenerator() {
@@ -33,8 +34,7 @@ export default function ContractGenerator() {
   const filteredContracts = useMemo(() => {
     const q = search.toLowerCase()
     return contractList.filter(c =>
-      (c.title || '').toLowerCase().includes(q) ||
-      (c.subtitle || '').toLowerCase().includes(q)
+      [c.downloadPayload?.contractTitle, c.title, c.subtitle].some(v => String(v || '').toLowerCase().includes(q))
     )
   }, [contractList, search])
 
@@ -53,16 +53,16 @@ export default function ContractGenerator() {
     setSelectedId(null)
   }
 
-  async function handleDownload(c) {
+  async function handleDownload(c, format) {
     const payload = documentPayload(c)
     if (!payload) {
       setActionError('This contract was saved without its details, so it can\'t be downloaded. Create it again to download it.')
       return
     }
-    setDownloading(c._id)
+    setDownloading(`${c._id}:${format}`)
     setActionError('')
     try {
-      await downloadDocument('contract', 'pdf', payload)
+      await downloadDocument('contract', format, payload)
     } catch (err) {
       setActionError(`Download failed: ${err.message}`)
     } finally {
@@ -170,7 +170,7 @@ export default function ContractGenerator() {
                           <div className="h-9 w-9 rounded-lg bg-[#22c55e]/10 border border-[#22c55e]/20 flex items-center justify-center shrink-0">
                             <span aria-hidden="true" className="material-symbols-outlined text-[#22c55e] text-[18px]">gavel</span>
                           </div>
-                          <div className="font-bold text-white">{c.title}</div>
+                          <div className="font-bold text-white">{c.downloadPayload?.contractTitle || 'Freelance Service Agreement'}</div>
                         </div>
                       </td>
                       <td className="px-6 py-4">
@@ -178,12 +178,12 @@ export default function ContractGenerator() {
                           <div className="h-7 w-7 rounded-full bg-purple-500/20 text-purple-400 flex items-center justify-center font-bold text-xs border border-purple-500/30">
                             {(c.title || 'U').charAt(0).toUpperCase()}
                           </div>
-                          <span className="text-[#a3a3a3]">{c.subtitle || 'Service Agreement'}</span>
+                          <span className="text-[#a3a3a3]">{c.title}</span>
                         </div>
                       </td>
                       <td className="px-6 py-4">
                         <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-900/30 text-blue-300 border border-blue-800/50">
-                          {c.subtitle || 'Contract'}
+                          {entityTypeLabel(c.downloadPayload?.businessType) || 'Contract'}
                         </span>
                       </td>
                       <td className="px-6 py-4">
@@ -208,14 +208,18 @@ export default function ContractGenerator() {
                           >
                             Delete
                           </button>
-                          <button
-                            className="px-3 py-1.5 rounded-md bg-transparent border border-[#2a2a2a] text-[#a3a3a3] hover:text-[#22c55e] hover:border-[#22c55e] text-xs font-medium transition-colors flex items-center gap-1 disabled:opacity-50"
-                            onClick={() => handleDownload(c)}
-                            disabled={downloading === c._id}
-                          >
-                            <span aria-hidden="true" className="material-symbols-outlined text-[14px] text-[#22c55e]">download</span>
-                            <span>{downloading === c._id ? 'Downloading…' : 'Download'}</span>
-                          </button>
+                          {['pdf', 'word'].map(format => (
+                            <button
+                              key={format}
+                              className="px-3 py-1.5 rounded-md bg-transparent border border-[#2a2a2a] text-[#a3a3a3] hover:text-[#22c55e] hover:border-[#22c55e] text-xs font-medium transition-colors flex items-center gap-1 disabled:opacity-50"
+                              onClick={() => handleDownload(c, format)}
+                              disabled={downloading === `${c._id}:${format}`}
+                              aria-label={`Download ${c.title} as ${format === 'pdf' ? 'PDF' : 'Word'}`}
+                            >
+                              <span aria-hidden="true" className="material-symbols-outlined text-[14px] text-[#22c55e]">{format === 'pdf' ? 'picture_as_pdf' : 'description'}</span>
+                              <span>{downloading === `${c._id}:${format}` ? '…' : format === 'pdf' ? 'PDF' : 'Word'}</span>
+                            </button>
+                          ))}
                         </div>
                       </td>
                     </tr>

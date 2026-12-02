@@ -1,11 +1,13 @@
 import { useState, useEffect } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useLocation } from 'react-router-dom'
 import { useApp } from '../context/useApp'
 import loginPhoto from '../assets/login-mount-shasta.jpg'
+import { afterLoginPath } from '../services/redirect'
 
 export default function SignUpScreen() {
   const navigate = useNavigate()
-  const { signUp, loginWithGoogle, intendedDestination, setIntendedDestination } = useApp()
+  const location = useLocation()
+  const { user, signUp, loginWithGoogle } = useApp()
 
   const [fullName, setFullName] = useState('')
   const [email, setEmail] = useState('')
@@ -24,9 +26,15 @@ export default function SignUpScreen() {
     return () => clearTimeout(t)
   }, [])
 
+  // Once signed in (now or already), go to the page that sent the user here.
+  useEffect(() => {
+    if (user) navigate(afterLoginPath(location), { replace: true })
+  }, [user, navigate, location])
+
+  // Keeps the "from" page when switching between Sign Up and Login.
   function navigateWithFade(path) {
     setVisible(false)
-    setTimeout(() => navigate(path), 220)
+    setTimeout(() => navigate(path, { state: location.state }), 220)
   }
 
   async function handleSignUp(e) {
@@ -49,23 +57,13 @@ export default function SignUpScreen() {
     if (!result.ok) {
       setIsNetworkError(!!result.isNetworkError)
       setAuthError(result.error || 'Sign up failed.')
-      return
     }
-    const destination = intendedDestination || '/dashboard'
-    setIntendedDestination(null)
-    navigateWithFade(destination)
+    // On success the effect above redirects.
   }
 
   function handleGoogleSignUp() {
     const result = loginWithGoogle()
-    if (!result.ok) {
-      setAuthError(result.error || 'Google sign up failed.')
-      return
-    }
-    setAuthError('')
-    const destination = intendedDestination || '/dashboard'
-    setIntendedDestination(null)
-    navigateWithFade(destination)
+    if (!result.ok) setAuthError(result.error || 'Google sign up failed.')
   }
 
   return (

@@ -5,7 +5,8 @@
 //   1. Reads the base URL from VITE_API_URL env variable
 //   2. Automatically attaches the JWT Authorization header
 //   3. Distinguishes between network failures vs. API errors
-//   4. Returns normalized error objects — never throws to callers
+//   4. Throws NetworkError (isNetworkError: true) when the server can't be
+//      reached, or an Error with the server's message and .status otherwise
 // ─────────────────────────────────────────────────────────────────────────────
 
 export const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:4000'

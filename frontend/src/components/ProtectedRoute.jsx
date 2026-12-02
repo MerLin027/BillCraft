@@ -13,16 +13,14 @@ import { useApp } from '../context/useApp'
 // ─────────────────────────────────────────────────────────────────────────────
 
 export default function ProtectedRoute({ children }) {
-  const { user, authLoading, setIntendedDestination } = useApp()
+  const { user, authLoading } = useApp()
   const location = useLocation()
 
   // Still restoring session — show nothing (prevents flash redirect)
   if (authLoading) return null
 
-  if (!user) {
-    setIntendedDestination(location.pathname)
-    return <Navigate to="/login" replace />
-  }
+  // Carry the requested page (including ?edit=…) to /login so the user lands back on it.
+  if (!user) return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />
 
   return children
 }

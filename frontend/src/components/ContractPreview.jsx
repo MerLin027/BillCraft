@@ -2,14 +2,11 @@
 // (light page, Manrope, Pacifico wordmark, brand green).
 // The wording and totals mirror backend/src/documents/model.js (buildContract):
 // keep the two in sync when either changes.
+import { entityTypeLabel } from '../constants/entityTypes'
 
 const INK = '#0a0a0a', TEXT = '#262626', MUTED = '#6b7280', LINE = '#e5e7eb'
 const ACCENT = '#22c55e', ACCENT_TEXT = '#15803d', SURFACE = '#f7f8f7', SOFT = '#f0fdf4'
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-const ENTITY_TYPES = {
-  corporation: 'Corporation', llc: 'LLC', sole_proprietorship: 'Sole Proprietorship',
-  non_profit: 'Non-Profit', partnership: 'Partnership',
-}
 
 const money = (n) => {
   const v = Number.isFinite(n) ? Math.round(n * 100) / 100 : 0
@@ -51,7 +48,7 @@ export default function ContractPreview({ data }) {
   const effective = formatDate(d.effectiveDate)
   const clientLines = [
     d.businessName.trim() && d.clientName.trim() !== d.businessName.trim() ? d.clientName : '',
-    d.clientEmail, d.clientPhone, ENTITY_TYPES[d.businessType] || d.businessType,
+    d.clientEmail, d.clientPhone, entityTypeLabel(d.businessType),
   ].map(s => String(s || '').trim()).filter(Boolean)
 
   const payment = [`Payment is due ${paymentDue(d.dueDate)}.`]

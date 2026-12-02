@@ -15,6 +15,8 @@ function bodyOf(body) {
 
 function parseInvoice(raw) {
   const b = bodyOf(raw)
+  const taxRate = number(b, 'taxRate', 0)
+  if (taxRate < 0 || taxRate > 100) throw new DocInputError('The tax rate must be between 0 and 100%.')
   return {
     invoiceNumber: text(b, 'invoiceNumber', 'INV-0001', 40).trim() || 'INV-0001',
     dateIssued: text(b, 'dateIssued'),
@@ -32,7 +34,7 @@ function parseInvoice(raw) {
     toCity:     text(b, 'toCity'),
     toZip:      text(b, 'toZip'),
     items:      items(b),
-    taxRate:    number(b, 'taxRate', 0),
+    taxRate,
     notes:      text(b, 'notes', '', MAX_NOTES),
     // Optional: the saved record's status (utils/statuses.js). Unknown values print as Pending.
     status:     normalizeStatus('Invoice', text(b, 'status', '', 20)),

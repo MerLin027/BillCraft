@@ -1,16 +1,16 @@
 import { useState, useEffect } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useLocation } from 'react-router-dom'
 import { useApp } from '../context/useApp'
 import loginPhoto from '../assets/login-mount-shasta.jpg'
-import Checkbox from '../components/Checkbox'
+import { afterLoginPath } from '../services/redirect'
 
 export default function LoginScreen() {
   const navigate = useNavigate()
-  const { login, loginWithGoogle, intendedDestination, setIntendedDestination } = useApp()
+  const location = useLocation()
+  const { user, login, loginWithGoogle } = useApp()
 
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [remember, setRemember] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
   const [visible, setVisible] = useState(false)
   const [errors, setErrors] = useState({})
@@ -23,18 +23,16 @@ export default function LoginScreen() {
     return () => clearTimeout(t)
   }, [])
 
-  const { user } = useApp()
+  // Once signed in (now or already), go to the page that sent the user here.
+  // replace: the login page shouldn't sit in the back-button history.
   useEffect(() => {
-    if (user) {
-      const destination = intendedDestination || '/dashboard'
-      setIntendedDestination(null)
-      navigate(destination)
-    }
-  }, [user, navigate, intendedDestination, setIntendedDestination])
+    if (user) navigate(afterLoginPath(location), { replace: true })
+  }, [user, navigate, location])
 
+  // Keeps the "from" page when switching between Login and Sign Up.
   function navigateWithFade(path) {
     setVisible(false)
-    setTimeout(() => navigate(path), 220)
+    setTimeout(() => navigate(path, { state: location.state }), 220)
   }
 
   async function handleLogin(e) {
@@ -53,23 +51,13 @@ export default function LoginScreen() {
     if (!result.ok) {
       setIsNetworkError(!!result.isNetworkError)
       setAuthError(result.error || 'Invalid email or password.')
-      return
     }
-    const destination = intendedDestination || '/dashboard'
-    setIntendedDestination(null)
-    navigateWithFade(destination)
+    // On success the effect above redirects.
   }
 
   function handleGoogleLogin() {
     const result = loginWithGoogle()
-    if (!result.ok) {
-      setAuthError(result.error || 'Google login failed.')
-      return
-    }
-    setAuthError('')
-    const destination = intendedDestination || '/dashboard'
-    setIntendedDestination(null)
-    navigateWithFade(destination)
+    if (!result.ok) setAuthError(result.error || 'Google login failed.')
   }
 
   return (
@@ -214,14 +202,6 @@ export default function LoginScreen() {
                 </div>
                 {errors.password && <p className="text-xs text-[#ef4444] mt-1">{errors.password}</p>}
               </div>
-
-              {/* Remember me */}
-              <Checkbox
-                id="remember"
-                checked={remember}
-                onChange={setRemember}
-                label="Remember for 30 days"
-              />
 
               {/* Submit */}
               <button

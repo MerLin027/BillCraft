@@ -4,6 +4,7 @@ import { useApp } from '../context/useApp'
 import Checkbox from '../components/Checkbox'
 import ContractPreview from '../components/ContractPreview'
 import { DEFAULT_STATUS } from '../constants/statuses'
+import { ENTITY_TYPE_OPTIONS } from '../constants/entityTypes'
 import { downloadDocument, documentPayload } from '../services/documents'
 
 
@@ -232,6 +233,15 @@ export default function ContractBuilderEditor({ onBack, initial = null }) {
       setContractError('Freelancer name and client name are required.')
       return
     }
+    if (items.some(it => (parseFloat(it.rate) || 0) < 0 || (parseInt(it.qty) || 0) < 0)) {
+      setContractError("Rates and quantities can't be negative.")
+      return
+    }
+    const dep = parseFloat(deposit) || 0
+    if (dep < 0 || dep > 100) {
+      setContractError('The deposit must be between 0 and 100%.')
+      return
+    }
     setContractError('')
     runExclusive(format, async () => {
       const generation = await saveContract()
@@ -404,13 +414,7 @@ export default function ContractBuilderEditor({ onBack, initial = null }) {
                             value={businessType}
                             onChange={setBusinessType}
                             placeholder="Select..."
-                            options={[
-                              { value: 'corporation',        label: 'Corporation' },
-                              { value: 'llc',               label: 'LLC' },
-                              { value: 'sole_proprietorship', label: 'Sole Proprietorship' },
-                              { value: 'non_profit',        label: 'Non-Profit' },
-                              { value: 'partnership',       label: 'Partnership' },
-                            ]}
+                            options={ENTITY_TYPE_OPTIONS}
                           />
                         </div>
                       </div>
@@ -452,6 +456,9 @@ export default function ContractBuilderEditor({ onBack, initial = null }) {
                             <input
                               className="w-full bg-transparent border-none p-0 text-slate-300 focus:ring-0 outline-none text-right text-sm"
                               type="number"
+                              min="0"
+                              step="any"
+                              aria-label={`Item ${i + 1} rate`}
                               value={it.rate}
                               onChange={e => updateItem(i, 'rate', e.target.value)}
                             />
@@ -460,6 +467,9 @@ export default function ContractBuilderEditor({ onBack, initial = null }) {
                             <input
                               className="w-full bg-transparent border-none p-0 text-slate-300 focus:ring-0 outline-none text-center text-sm"
                               type="number"
+                              min="0"
+                              step="1"
+                              aria-label={`Item ${i + 1} quantity`}
                               value={it.qty}
                               onChange={e => updateItem(i, 'qty', e.target.value)}
                             />
@@ -497,11 +507,14 @@ export default function ContractBuilderEditor({ onBack, initial = null }) {
                   <div className="p-5 flex flex-col gap-4">
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       <div className="flex flex-col gap-1.5">
-                        <label className="text-xs font-medium text-slate-400">Deposit Required (%)</label>
+                        <label htmlFor="ct-deposit" className="text-xs font-medium text-slate-400">Deposit Required (%)</label>
                         <div className="relative">
                           <input
+                            id="ct-deposit"
                             className={inputClass}
                             type="number"
+                            min="0"
+                            max="100"
                             value={deposit}
                             onChange={e => setDeposit(e.target.value)}
                           />

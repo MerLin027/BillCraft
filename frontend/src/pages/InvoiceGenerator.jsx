@@ -132,6 +132,8 @@ function InvoiceForm({ initial = null }) {
     if (!clientSearch.trim()) errs.push('Client name / email is required.')
     if (!items.some(it => it.desc.trim())) errs.push('At least one line item description is required.')
     if (!dateDue) errs.push('Due date is required.')
+    const tax = parseFloat(taxRate) || 0
+    if (tax < 0 || tax > 100) errs.push('Tax rate must be between 0 and 100%.')
     setInvoiceErrors(errs)
     return errs.length === 0
   }
@@ -456,7 +458,7 @@ function InvoiceForm({ initial = null }) {
                             aria-label={`Item ${i + 1} rate`}
                             placeholder="0.00"
                             value={it.rate}
-                            onChange={e => updateItem(i, 'rate', e.target.value)}
+                            onChange={e => updateItem(i, 'rate', e.target.value.replace(/[^0-9.]/g, ''))}
                             onKeyDown={e => {
                               if (!/[0-9.]/.test(e.key) && !['Backspace','Delete','Tab','ArrowLeft','ArrowRight','Home','End'].includes(e.key)) e.preventDefault()
                             }}
@@ -470,7 +472,7 @@ function InvoiceForm({ initial = null }) {
                             aria-label={`Item ${i + 1} quantity`}
                             placeholder="1"
                             value={it.qty}
-                            onChange={e => updateItem(i, 'qty', e.target.value)}
+                            onChange={e => updateItem(i, 'qty', e.target.value.replace(/[^0-9]/g, ''))}
                             onKeyDown={e => {
                               if (!/[0-9]/.test(e.key) && !['Backspace','Delete','Tab','ArrowLeft','ArrowRight','Home','End'].includes(e.key)) e.preventDefault()
                             }}
@@ -532,6 +534,9 @@ function InvoiceForm({ initial = null }) {
                           <input
                             className="w-8 bg-transparent border-0 p-0 text-right text-xs text-[#f5f5f5] focus:ring-0 outline-none"
                             type="number"
+                            min="0"
+                            max="100"
+                            step="any"
                             aria-label="Tax rate percent"
                             value={taxRate}
                             onChange={e => setTaxRate(e.target.value)}

@@ -39,7 +39,6 @@ export function AppProvider({ children }) {
   const [dataLoaded,  setDataLoaded]  = useState(false)
 
   // ── UI state ───────────────────────────────────────────────────────────────
-  const [intendedDestination, setIntendedDestination] = useState(null)
 
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
     try { return localStorage.getItem(SIDEBAR_KEY) === 'true' } catch { return false }
@@ -156,8 +155,6 @@ export function AppProvider({ children }) {
     setClients([])
     setGenerations([])
     setDataLoaded(false)
-    // Don't carry the previous user's pending redirect into the next login.
-    setIntendedDestination(null)
   }
 
   const updateUser = (updatedUser) => setUser(updatedUser)
@@ -167,7 +164,7 @@ export function AppProvider({ children }) {
   const addClient = async (clientData) => {
     try {
       const data = await apiAddClient(clientData)
-      setClients(prev => [...prev, data.client])
+      setClients(prev => [data.client, ...prev])  // newest first, matching the server's order
       setServerOnline(true)
       return { ok: true, client: data.client }
     } catch (err) {
@@ -261,7 +258,6 @@ export function AppProvider({ children }) {
       // Generations
       generations, dataLoaded, addGeneration, updateGeneration, updateGenerationStatus, deleteGeneration,
       // UI
-      intendedDestination, setIntendedDestination,
       sidebarCollapsed, toggleSidebar,
     }}>
       {children}

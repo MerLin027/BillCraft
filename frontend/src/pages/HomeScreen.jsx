@@ -25,13 +25,16 @@ function Clock() {
 
 export default function HomeScreen() {
   const navigate = useNavigate()
-  const { user, setIntendedDestination } = useApp()
+  const { user } = useApp()
   const [fading, setFading] = useState(false)
 
-  function navigateWithFade(path) {
+  function navigateWithFade(path, state) {
     setFading(true)
-    setTimeout(() => navigate(path), 220)
+    setTimeout(() => navigate(path, { state }), 220)
   }
+
+  // Signed in: open the page. Otherwise log in first and land there afterwards.
+  const openProtected = (path) => (user ? navigateWithFade(path) : navigateWithFade('/login', { from: path }))
 
   return (
     <div className="bg-[#0a0a0a] h-screen overflow-hidden">
@@ -86,7 +89,7 @@ export default function HomeScreen() {
 
           {/* Contract card */}
           <button
-            onClick={() => { setIntendedDestination('/contract-builder'); navigateWithFade('/login') }}
+            onClick={() => openProtected('/contract-builder')}
             className="group flex flex-col items-start p-6 rounded-xl bg-[#171717] border border-white/10 hover:border-[#22c55e] transition duration-300 hover:shadow-[0_0_20px_rgba(34,197,94,0.15)] hover:-translate-y-1 text-left relative overflow-hidden"
           >
             <div className="absolute top-0 right-0 p-3 opacity-0 group-hover:opacity-100 transition-opacity duration-300 text-[#22c55e]">
@@ -105,7 +108,7 @@ export default function HomeScreen() {
 
           {/* Invoice card */}
           <button
-            onClick={() => { setIntendedDestination('/invoice-generator'); navigateWithFade('/login') }}
+            onClick={() => openProtected('/invoice-generator')}
             className="group flex flex-col items-start p-6 rounded-xl bg-[#171717] border border-white/10 hover:border-[#22c55e] transition duration-300 hover:shadow-[0_0_20px_rgba(34,197,94,0.15)] hover:-translate-y-1 text-left relative overflow-hidden"
           >
             <div className="absolute top-0 right-0 p-3 opacity-0 group-hover:opacity-100 transition-opacity duration-300 text-[#22c55e]">

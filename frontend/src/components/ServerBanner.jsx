@@ -25,7 +25,6 @@ export default function ServerBanner() {
     <div
       role="alert"
       className="fixed top-0 left-0 right-0 z-[9999] flex items-center justify-between gap-3 px-4 py-2.5 bg-amber-500/10 border-b border-amber-500/30 backdrop-blur-sm"
-      style={{ fontFamily: 'Inter, sans-serif' }}
     >
       <div className="flex items-center gap-2.5 text-amber-400 text-sm font-medium">
         <span aria-hidden="true" className="material-symbols-outlined text-[18px] shrink-0 animate-pulse">
