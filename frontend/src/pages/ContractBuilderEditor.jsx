@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'react'
 import Sidebar from '../components/Sidebar'
-import { useApp } from '../context/AppContext'
+import { useApp } from '../context/useApp'
 import Checkbox from '../components/Checkbox'
 
 const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:4000'
@@ -68,7 +68,7 @@ const sectionLabel = (icon, text) => (
 
 export default function ContractBuilderEditor({ onBack }) {
   const { addGeneration, clients, user } = useApp()
-  // F-9: only real API clients — no static demo data
+  // Client search draws from the user's saved clients
   const allClients = clients.map(c => ({
     name: c.name || '', email: c.email || '',
     businessName: c.business || c.name || '',

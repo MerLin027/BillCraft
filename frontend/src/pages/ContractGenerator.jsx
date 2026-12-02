@@ -1,6 +1,6 @@
 import { useState, useMemo, useRef, useEffect } from 'react'
 import { createPortal } from 'react-dom'
-import { useApp } from '../context/AppContext'
+import { useApp } from '../context/useApp'
 import Sidebar from '../components/Sidebar'
 import useDialog from '../hooks/useDialog'
 import ContractBuilderEditor from './ContractBuilderEditor'
@@ -395,10 +395,13 @@ export default function ContractGenerator() {
                 </div>
               </div>
             </div>
+            {editError && (
+              <p role="alert" className="mx-6 mb-4 px-3 py-2 rounded-lg bg-red-500/10 border border-red-500/20 text-red-400 text-sm">{editError}</p>
+            )}
             <div className="flex justify-end gap-3 px-6 py-4 bg-[#111111] rounded-b-xl border-t border-[#2a2a2a]">
               <button
                 className="px-4 py-2 bg-transparent border border-[#2a2a2a] text-[#a3a3a3] rounded-lg text-sm font-semibold hover:bg-[#0a0a0a] hover:text-white transition-colors"
-                onClick={() => setEditOpen(false)}
+                onClick={() => { setEditOpen(false); setEditError('') }}
               >
                 Cancel
               </button>

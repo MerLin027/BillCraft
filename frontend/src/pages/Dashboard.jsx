@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useApp } from '../context/AppContext'
+import { useApp } from '../context/useApp'
 import Sidebar from '../components/Sidebar'
 
 
@@ -35,18 +35,13 @@ export default function Dashboard() {
   const navigate = useNavigate()
   const { user, clients, generations } = useApp()
 
-  const [dateStr, setDateStr] = useState('')
-
-  useEffect(() => {
-    const now = new Date()
-    const formatted = now.toLocaleDateString('en-US', {
-      weekday: 'long',
-      month: 'short',
-      day: 'numeric',
-      year: 'numeric',
-    })
-    setDateStr(formatted)
-  }, [])
+  // Today's date, computed once when the page mounts.
+  const [dateStr] = useState(() => new Date().toLocaleDateString('en-US', {
+    weekday: 'long',
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  }))
 
   const displayName = user?.name ?? 'Alex'
   const invoiceGenerations = useMemo(
@@ -86,7 +81,7 @@ export default function Dashboard() {
             : 'bg-blue-500/10 text-blue-400 border-blue-500/20',
           initials: initials || 'NA',
           client: name,
-          date: g.date || new Date(g.createdAt || Date.now()).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
+          date: g.date || (g.createdAt ? new Date(g.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '-'),
           amount: g.amount || '-',
           amountClass: g.amount && g.amount !== '-' ? 'text-[#f5f5f5]' : 'text-slate-400',
           status: cfg.label,

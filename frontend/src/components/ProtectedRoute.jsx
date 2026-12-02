@@ -1,8 +1,8 @@
 import { Navigate, useLocation } from 'react-router-dom'
-import { useApp } from '../context/AppContext'
+import { useApp } from '../context/useApp'
 
 // ─────────────────────────────────────────────────────────────────────────────
-// ProtectedRoute (F-5)
+// ProtectedRoute
 //
 // Wraps any route that requires authentication.
 //   - While the session is restoring from localStorage (authLoading=true),

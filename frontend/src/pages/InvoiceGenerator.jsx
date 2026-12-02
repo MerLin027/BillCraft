@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useApp } from '../context/AppContext'
+import { useApp } from '../context/useApp'
 import Sidebar from '../components/Sidebar'
 
 const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:4000'
@@ -10,10 +10,9 @@ const inputUnderline =
 
 export default function InvoiceGenerator() {
   const navigate = useNavigate()
-  // F-8: added `generations` to fix crash; F-18: `addGeneration` now returns server response
-  const { user, addGeneration, clients, generations } = useApp()
+  const { addGeneration, clients, generations } = useApp()
 
-  // F-9 for invoice: only real API clients — no static demo data
+  // Client search draws from the user's saved clients
   const allClients = clients.map(c => ({
     name:    c.name     || '',
     email:   c.email    || '',
@@ -40,7 +39,7 @@ export default function InvoiceGenerator() {
   // Bill To
   const [clientSearch, setClientSearch] = useState('')
   const [showDropdown, setShowDropdown] = useState(false)
-  const [toName,       setToName]       = useState('')   // F-8: was missing — caused crash
+  const [toName,       setToName]       = useState('')
   const [toCompany,    setToCompany]    = useState('')
   const [toPhone,      setToPhone]      = useState('')
   const [toType,       setToType]       = useState('')
@@ -108,7 +107,7 @@ export default function InvoiceGenerator() {
     return errs.length === 0
   }
 
-  // F-18: await addGeneration so we can read the server-assigned invoiceNumber
+  // Await addGeneration so we can read the server-assigned invoiceNumber
   async function handleSaveDraft() {
     if (!clientSearch.trim() && !toCompany.trim()) {
       setInvoiceErrors(['Client name / email is required to save a draft.'])
@@ -135,7 +134,7 @@ export default function InvoiceGenerator() {
       return
     }
     if (result.generation?.invoiceNumber) {
-      setInvoiceNumber(result.generation.invoiceNumber)  // F-18: update display
+      setInvoiceNumber(result.generation.invoiceNumber)  // show the server-assigned number
     }
     setSavedToast(true)
     setTimeout(() => setSavedToast(false), 2000)
@@ -159,7 +158,7 @@ export default function InvoiceGenerator() {
       a.download = `${invoiceNumber}-${toCompany || clientSearch || 'invoice'}.pdf`
       a.click()
       URL.revokeObjectURL(url)
-      // F-18: save generation and read back server-assigned invoiceNumber
+      // Save the generation and read back the server-assigned invoiceNumber
       const result = await addGeneration({
         title: toName || toCompany || clientSearch || 'Invoice',
         subtitle: toType || 'Invoice',

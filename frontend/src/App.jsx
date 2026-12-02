@@ -12,8 +12,6 @@ import MyGenerations      from './pages/MyGenerations'
 import ProfileScreen      from './pages/ProfileScreen'
 import ClientScreen       from './pages/ClientScreen'
 
-// F-17: removed dead /client-screen duplicate and unused Clients.jsx import
-
 function App() {
   return (
     <>
@@ -26,7 +24,7 @@ function App() {
         <Route path="/login"  element={<LoginScreen />} />
         <Route path="/signup" element={<SignUpScreen />} />
 
-        {/* F-5: Protected routes — redirect to /login if not authenticated */}
+        {/* Protected routes — redirect to /login if not authenticated */}
         <Route path="/dashboard" element={
           <ProtectedRoute><Dashboard /></ProtectedRoute>
         } />

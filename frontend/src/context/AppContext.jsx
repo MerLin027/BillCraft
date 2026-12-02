@@ -1,4 +1,5 @@
-import { createContext, useContext, useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback } from 'react'
+import { AppContext } from './useApp'
 import {
   getToken, setToken, clearToken,
   apiGetMe, apiLogin, apiRegister,
@@ -17,15 +18,14 @@ import {
 //   null  = not yet determined (app is still loading)
 // ─────────────────────────────────────────────────────────────────────────────
 
-const AppContext = createContext()
-
 const SIDEBAR_KEY = 'billcraft_sidebar_collapsed'
 
 export function AppProvider({ children }) {
 
   // ── Auth state ──────────────────────────────────────────────────────────────
   const [user,        setUser]        = useState(null)
-  const [authLoading, setAuthLoading] = useState(true)
+  // Only a stored token needs validating; without one there is no session to restore.
+  const [authLoading, setAuthLoading] = useState(() => Boolean(getToken()))
 
   // ── Server reachability state ───────────────────────────────────────────────
   // null = unknown (startup), true = reachable, false = unreachable
@@ -43,43 +43,15 @@ export function AppProvider({ children }) {
   })
   const toggleSidebar = () => setSidebarCollapsed(v => {
     const next = !v
-    try { localStorage.setItem(SIDEBAR_KEY, String(next)) } catch {}
+    try { localStorage.setItem(SIDEBAR_KEY, String(next)) } catch { /* storage unavailable: keep the in-memory value */ }
     return next
   })
 
   // ── Helper: tag error type ─────────────────────────────────────────────────
   const isNetworkErr = (err) => err?.isNetworkError === true
 
-  // ── Session restore on mount ───────────────────────────────────────────────
-  // If a JWT exists, validate it via GET /api/auth/me.
-  // - Auth failure (401) → token is stale, clear it, mark server online
-  // - Network failure    → don't clear token (server may just be starting up),
-  //                        mark server offline
-  useEffect(() => {
-    const token = getToken()
-    if (!token) { setAuthLoading(false); setServerOnline(null); return }
-
-    apiGetMe()
-      .then(data => {
-        setUser(data.user)
-        setServerOnline(true)
-      })
-      .catch(err => {
-        if (isNetworkErr(err)) {
-          // Server unreachable — keep the token so the user stays "logged in"
-          // when the server comes back. Banner will inform them.
-          setServerOnline(false)
-        } else {
-          // Token expired or invalid — clear it and log out
-          clearToken()
-          setUser(null)
-          setServerOnline(true)  // server responded, so it IS online
-        }
-      })
-      .finally(() => setAuthLoading(false))
-  }, [])
-
-  // ── Fetch clients + generations when user is known ─────────────────────────
+  // ── Load clients + generations for the signed-in user ──────────────────────
+  // Called right after a session starts (restore, login, sign-up).
   const fetchData = useCallback(async () => {
     try {
       const [cRes, gRes] = await Promise.all([apiGetClients(), apiGetGenerations()])
@@ -95,15 +67,43 @@ export function AppProvider({ children }) {
         // Auth error mid-session -> token expired/invalid
         clearToken()
         setUser(null)
+        setClients([])
+        setGenerations([])
         setServerOnline(true)
       }
     }
   }, [])
 
+
+  // ── Session restore on mount ───────────────────────────────────────────────
+  // If a JWT exists, validate it via GET /api/auth/me.
+  // - Auth failure (401) → token is stale, clear it, mark server online
+  // - Network failure    → don't clear token (server may just be starting up),
+  //                        mark server offline
   useEffect(() => {
-    if (user) fetchData()
-    else { setClients([]); setGenerations([]) }
-  }, [user, fetchData])
+    const token = getToken()
+    if (!token) return
+
+    apiGetMe()
+      .then(data => {
+        setUser(data.user)
+        setServerOnline(true)
+        fetchData()
+      })
+      .catch(err => {
+        if (isNetworkErr(err)) {
+          // Server unreachable — keep the token so the user stays "logged in"
+          // when the server comes back. Banner will inform them.
+          setServerOnline(false)
+        } else {
+          // Token expired or invalid — clear it and log out
+          clearToken()
+          setUser(null)
+          setServerOnline(true)  // server responded, so it IS online
+        }
+      })
+      .finally(() => setAuthLoading(false))
+  }, [fetchData])
 
   // ── Auth actions ───────────────────────────────────────────────────────────
 
@@ -113,6 +113,7 @@ export function AppProvider({ children }) {
       setToken(data.token)
       setUser(data.user)
       setServerOnline(true)
+      fetchData()
       return { ok: true }
     } catch (err) {
       if (isNetworkErr(err)) {
@@ -130,6 +131,7 @@ export function AppProvider({ children }) {
       setToken(data.token)
       setUser(data.user)
       setServerOnline(true)
+      fetchData()
       return { ok: true }
     } catch (err) {
       if (isNetworkErr(err)) {
@@ -261,6 +263,3 @@ export function AppProvider({ children }) {
   )
 }
 
-export function useApp() {
-  return useContext(AppContext)
-}

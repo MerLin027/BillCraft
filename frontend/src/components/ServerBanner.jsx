@@ -1,5 +1,5 @@
-import { useState, useEffect } from 'react'
-import { useApp } from '../context/AppContext'
+import { useState } from 'react'
+import { useApp } from '../context/useApp'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // ServerBanner — shows a dismissible amber warning bar when the backend server
@@ -10,10 +10,13 @@ export default function ServerBanner() {
   const { serverOnline } = useApp()
   const [dismissed, setDismissed] = useState(false)
 
-  // Auto-show again if server goes offline after being dismissed
-  useEffect(() => {
+  // Auto-show again if the server goes offline after being dismissed.
+  // Adjusting state during render when a value changes avoids an extra effect pass.
+  const [prevOnline, setPrevOnline] = useState(serverOnline)
+  if (serverOnline !== prevOnline) {
+    setPrevOnline(serverOnline)
     if (serverOnline === false) setDismissed(false)
-  }, [serverOnline])
+  }
 
   // Only show when we know server is offline and user hasn't dismissed
   if (serverOnline !== false || dismissed) return null

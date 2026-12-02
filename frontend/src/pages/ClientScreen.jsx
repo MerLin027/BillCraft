@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useApp } from '../context/AppContext'
+import { useApp } from '../context/useApp'
 import Sidebar from '../components/Sidebar'
 import useDialog from '../hooks/useDialog'
 
@@ -19,7 +19,7 @@ export default function ClientScreen() {
   })
   const PER_PAGE = 8
 
-  // F-6+F-7: Map MongoDB clients — use _id throughout; no static demo data merge
+  // Map the saved clients to table rows (keyed by MongoDB _id)
   const mappedClients = clients.map(c => ({
     _id:          c._id,
     name:         c.name         || '',
@@ -54,7 +54,7 @@ export default function ClientScreen() {
   const deleteDialogRef = useDialog(deleteOpen, () => setDeleteOpen(false))
 
 
-  // F-6: async add — calls real API via AppContext
+  // Add a client through the API (via AppContext)
   async function handleAddClient() {
     const errs = {}
     if (!newClient.name.trim())  errs.name  = 'Client name is required.'
@@ -265,7 +265,7 @@ export default function ClientScreen() {
         </div>
       )}
 
-      {/* ── Edit Modal (F-6) ── */}
+      {/* ── Edit Modal ── */}
       {editOpen && (
         <div className="fixed w-full h-full top-0 left-0 flex items-center justify-center z-50">
           <div aria-hidden="true" className="absolute w-full h-full bg-black/80 backdrop-blur-sm" onClick={() => setEditOpen(false)} />
@@ -316,7 +316,7 @@ export default function ClientScreen() {
         </div>
       )}
 
-      {/* ── Delete Modal (F-7) ── */}
+      {/* ── Delete Modal ── */}
       {deleteOpen && (
         <div className="fixed w-full h-full top-0 left-0 flex items-center justify-center z-50">
           <div aria-hidden="true" className="absolute w-full h-full bg-black/80 backdrop-blur-sm" onClick={() => setDeleteOpen(false)} />

@@ -1,6 +1,6 @@
 import { useRef, useEffect, useState } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
-import { useApp } from '../context/AppContext'
+import { useApp } from '../context/useApp'
 
 const NAV_ITEMS = [
   { label: 'Dashboard',         icon: 'dashboard',   path: '/dashboard' },
@@ -59,10 +59,8 @@ export default function Sidebar({ active }) {
     return () => clearTimeout(t)
   }, [location.pathname])
 
-  // Close dropdown when collapsing
-  useEffect(() => {
-    if (collapsed) setMenuOpen(false)
-  }, [collapsed])
+  // The dropdown can't be open on the collapsed rail.
+  const menuShown = menuOpen && !collapsed
 
   // Drawer: focus the close button on open, return focus to the opener on close.
   const wasOpen = useRef(false)
@@ -78,16 +76,16 @@ export default function Sidebar({ active }) {
     }
     function handleKey(e) {
       if (e.key !== 'Escape') return
-      if (menuOpen) { setMenuOpen(false); menuBtnRef.current?.focus() }
+      if (menuShown) { setMenuOpen(false); menuBtnRef.current?.focus() }
       else if (drawerOpen) setDrawerOpen(false)
     }
-    if (menuOpen) document.addEventListener('mousedown', handleOutsideClick)
+    if (menuShown) document.addEventListener('mousedown', handleOutsideClick)
     document.addEventListener('keydown', handleKey)
     return () => {
       document.removeEventListener('mousedown', handleOutsideClick)
       document.removeEventListener('keydown', handleKey)
     }
-  }, [menuOpen, drawerOpen])
+  }, [menuShown, drawerOpen])
 
   function navTo(path) {
     setDrawerOpen(false)
@@ -181,7 +179,7 @@ export default function Sidebar({ active }) {
           <button
             ref={closeBtnRef}
             type="button"
-            onClick={isMobile ? () => setDrawerOpen(false) : toggleSidebar}
+            onClick={isMobile ? () => setDrawerOpen(false) : () => { setMenuOpen(false); toggleSidebar() }}
             aria-label={isMobile ? 'Close navigation menu' : collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             aria-expanded={isMobile ? drawerOpen : !collapsed}
             aria-controls="app-sidebar"
@@ -266,7 +264,7 @@ export default function Sidebar({ active }) {
                     onClick={() => setMenuOpen(v => !v)}
                     aria-label="Account menu"
                     aria-haspopup="menu"
-                    aria-expanded={menuOpen}
+                    aria-expanded={menuShown}
                     className="ml-auto size-11 flex items-center justify-center rounded-md text-slate-500 hover:text-white hover:bg-white/10 transition-colors"
                   >
                     <span aria-hidden="true" className="material-symbols-outlined text-lg">more_vert</span>
@@ -274,7 +272,7 @@ export default function Sidebar({ active }) {
                 </div>
 
                 {/* Dropdown */}
-                {menuOpen && (
+                {menuShown && (
                   <div role="menu" aria-label="Account" className="absolute bottom-full left-0 mb-2 w-full bg-[#1a1a1a] border border-[#27272a] rounded-lg shadow-xl overflow-hidden z-50">
                     <button
                       type="button"

@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useApp } from '../context/AppContext'
+import { useApp } from '../context/useApp'
 
 function Clock() {
   const [clock, setClock] = useState('--:--:--')
@@ -25,7 +25,7 @@ function Clock() {
 
 export default function HomeScreen() {
   const navigate = useNavigate()
-  const { user, clients, generations, setIntendedDestination } = useApp()
+  const { user, setIntendedDestination } = useApp()
   const [fading, setFading] = useState(false)
 
   function navigateWithFade(path) {

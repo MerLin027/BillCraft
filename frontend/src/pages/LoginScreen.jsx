@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useApp } from '../context/AppContext'
+import { useApp } from '../context/useApp'
 import loginPhoto from '../assets/login-mount-shasta.jpg'
 import Checkbox from '../components/Checkbox'
 
@@ -12,7 +12,6 @@ export default function LoginScreen() {
   const [password, setPassword] = useState('')
   const [remember, setRemember] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
-  const [exiting, setExiting] = useState(false)
   const [visible, setVisible] = useState(false)
   const [errors, setErrors] = useState({})
   const [authError, setAuthError] = useState('')
@@ -32,11 +31,6 @@ export default function LoginScreen() {
       navigate(destination)
     }
   }, [user, navigate, intendedDestination, setIntendedDestination])
-
-  function navigateTo(path) {
-    setExiting(true)
-    setTimeout(() => navigate(path), 300)
-  }
 
   function navigateWithFade(path) {
     setVisible(false)
@@ -136,9 +130,8 @@ export default function LoginScreen() {
         <div
           className="flex flex-1 flex-col items-center justify-center p-4 sm:p-8 lg:p-12 bg-[#0a0a0a] relative"
           style={{
-            opacity: exiting ? 0 : (visible ? 1 : 0),
-            transform: exiting ? 'translateX(20px)' : 'translateX(0)',
-            transition: 'opacity 300ms ease-in-out, transform 300ms ease-in-out',
+            opacity: visible ? 1 : 0,
+            transition: 'opacity 300ms ease-in-out',
           }}
         >
 

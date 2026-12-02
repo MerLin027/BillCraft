@@ -1,7 +1,6 @@
 import { useState, useRef, useEffect } from 'react'
 import { createPortal } from 'react-dom'
-import { useNavigate } from 'react-router-dom'
-import { useApp } from '../context/AppContext'
+import { useApp } from '../context/useApp'
 import Sidebar from '../components/Sidebar'
 
 const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:4000'
@@ -132,12 +131,11 @@ function StatusBadge({ status, options, onChange }) {
 
 // ── Main component ────────────────────────────────────────────────────────────
 export default function MyGenerations() {
-  const navigate = useNavigate()
-  const { user, generations, updateGenerationStatus, deleteGeneration } = useApp()
+  const { generations, updateGenerationStatus } = useApp()
   const [downloadError, setDownloadError] = useState('')
   const [busyDownloadId, setBusyDownloadId] = useState('')
 
-  // F-4: Map MongoDB generations — use _id; no static demo merge
+  // Map saved generations to table rows (keyed by MongoDB _id)
   const allRows = generations.map(g => ({
     _id:           g._id,
     id:            g.invoiceNumber || g._id,  // display label
@@ -165,7 +163,7 @@ export default function MyGenerations() {
   const pageEnd     = Math.min(currentPage * PER_PAGE, filteredRows.length)
   const pagedRows   = filteredRows.slice((currentPage - 1) * PER_PAGE, currentPage * PER_PAGE)
 
-  // F-4: update status via API using MongoDB _id
+  // Update the status through the API using the MongoDB _id
   async function handleStatusChange(row, newStatus) {
     if (row._id) {
       await updateGenerationStatus(row._id, newStatus)
@@ -287,7 +285,7 @@ export default function MyGenerations() {
                       <td colSpan={7} className="px-6 py-16 text-center text-[#888888] text-sm">No generations found.</td>
                     </tr>
                   )}
-                  {pagedRows.map((row, i) => (
+                  {pagedRows.map((row) => (
                     <tr key={row.id} className="group hover:bg-[#22c55e]/5 transition-colors">
 
                       {/* ID */}

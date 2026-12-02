@@ -1,6 +1,6 @@
 import { useEffect, useState, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useApp } from '../context/AppContext'
+import { useApp } from '../context/useApp'
 
 const DURATION = 4000 // ms for bar to go 0 → 100%
 const TICK = 16     // ~60fps
@@ -8,6 +8,8 @@ const TICK = 16     // ~60fps
 export default function SplashScreen() {
   const navigate = useNavigate()
   const { user } = useApp()
+  const userRef = useRef(user)
+  useEffect(() => { userRef.current = user }, [user])
 
   const [progress, setProgress] = useState(0)
   const startRef = useRef(null)
@@ -29,7 +31,7 @@ export default function SplashScreen() {
       } else {
         // Navigate after a short pause so the user sees 100%
         setTimeout(() => {
-          navigate(user ? '/dashboard' : '/home')
+          navigate(userRef.current ? '/dashboard' : '/home')
         }, 300)
       }
     }

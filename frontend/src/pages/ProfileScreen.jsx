@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useApp } from '../context/AppContext'
+import { useApp } from '../context/useApp'
 import Sidebar from '../components/Sidebar'
 import { apiUpdateProfile, apiChangePassword, apiDeleteAccount, setToken } from '../services/api'
 
@@ -52,7 +52,7 @@ export default function ProfileScreen() {
       : inputClass
   }
 
-  // F-13: wire Save Profile to PATCH /api/auth/profile
+  // Save Profile → PATCH /api/auth/profile
   async function handleSaveProfile(e) {
     e.preventDefault()
     const errs = {}
@@ -76,7 +76,7 @@ export default function ProfileScreen() {
     setTimeout(() => setProfileMsg(null), 4000)
   }
 
-  // F-14: wire Change Password to PATCH /api/auth/password
+  // Change Password → PATCH /api/auth/password
   async function handleChangePassword(e) {
     e.preventDefault()
     const errs = {}
@@ -100,7 +100,7 @@ export default function ProfileScreen() {
     setTimeout(() => setPwdMsg(null), 4000)
   }
 
-  // F-15: Delete account — calls DELETE /api/auth/account, cascade deletes all user data
+  // Delete account → DELETE /api/auth/account (also deletes all of the user's data)
   async function handleDeleteAccount() {
     setDeleteError('')
     if (!deletePassword) { setDeleteError('Enter your current password to confirm.'); return }
@@ -155,7 +155,7 @@ export default function ProfileScreen() {
         {/* Two-column cards */}
         <div className="shrink-0 grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
 
-          {/* Profile Details (F-13) */}
+          {/* Profile Details */}
           <div className="bg-[#1a1a1a] border border-[#2a2a2a] rounded-xl p-6 flex flex-col gap-5">
             <div className="flex items-center gap-2">
               <span aria-hidden="true" className="material-symbols-outlined text-[#22c55e] text-lg">manage_accounts</span>
@@ -202,7 +202,7 @@ export default function ProfileScreen() {
             </form>
           </div>
 
-          {/* Change Password (F-14) */}
+          {/* Change Password */}
           <div className="bg-[#1a1a1a] border border-[#2a2a2a] rounded-xl p-6 flex flex-col gap-4">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
@@ -252,7 +252,7 @@ export default function ProfileScreen() {
             </form>
           </div>
 
-          {/* Danger Zone (F-15) */}
+          {/* Danger Zone */}
           <div className="lg:col-span-2 bg-[#1a1a1a] border border-[#ef4444]/30 rounded-xl px-6 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-4 sm:gap-6">
             <div className="flex flex-col gap-1">
               <div className="flex items-center gap-2">
