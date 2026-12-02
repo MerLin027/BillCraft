@@ -4,8 +4,7 @@
  * Throws DocInputError (answered with 400) on any invalid field.
  */
 const { DocInputError, text, number, bool, items, MAX_NOTES } = require('../utils/docInput')
-
-const INVOICE_STATUSES = ['pending', 'paid', 'overdue', 'draft']
+const { normalizeStatus } = require('../utils/statuses')
 
 function bodyOf(body) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
@@ -16,7 +15,6 @@ function bodyOf(body) {
 
 function parseInvoice(raw) {
   const b = bodyOf(raw)
-  const status = text(b, 'status', '', 20).trim().toLowerCase()
   return {
     invoiceNumber: text(b, 'invoiceNumber', 'INV-0001', 40).trim() || 'INV-0001',
     dateIssued: text(b, 'dateIssued'),
@@ -36,8 +34,8 @@ function parseInvoice(raw) {
     items:      items(b),
     taxRate:    number(b, 'taxRate', 0),
     notes:      text(b, 'notes', '', MAX_NOTES),
-    // Optional: the saved record's status. Unknown values print as Pending.
-    status:     INVOICE_STATUSES.includes(status) ? status : 'pending',
+    // Optional: the saved record's status (utils/statuses.js). Unknown values print as Pending.
+    status:     normalizeStatus('Invoice', text(b, 'status', '', 20)),
   }
 }
 

@@ -1,101 +1,12 @@
-import { useState, useMemo, useRef, useEffect } from 'react'
+import { useState, useMemo } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { createPortal } from 'react-dom'
 import { useApp } from '../context/useApp'
 import Sidebar from '../components/Sidebar'
 import useDialog from '../hooks/useDialog'
 import ContractBuilderEditor from './ContractBuilderEditor'
 import EditorNotice from '../components/EditorNotice'
+import StatusMenu from '../components/StatusMenu'
 import { downloadDocument, documentPayload } from '../services/documents'
-
-const STATUS_CONFIG = {
-  Draft:  { label: 'Draft',  pill: 'bg-[#2a2a2a] text-[#a3a3a3] border border-[#3a3a3a]',              text: 'text-[#a3a3a3]' },
-  Sent:   { label: 'Sent',   pill: 'bg-amber-500/15 text-amber-400 border border-amber-500/25',        text: 'text-amber-400' },
-  Signed: { label: 'Signed', pill: 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/25', text: 'text-emerald-400' },
-}
-
-function ContractStatusBadge({ status, onChange }) {
-  const [open, setOpen] = useState(false)
-  const [dropPos, setDropPos] = useState({ top: 0, left: 0 })
-  const btnRef  = useRef(null)
-  const dropRef = useRef(null)
-  const cfg       = STATUS_CONFIG[status] ?? STATUS_CONFIG.Draft
-  const textColor = cfg.text
-
-  function handleOpen() {
-    if (!open && btnRef.current) {
-      const rect = btnRef.current.getBoundingClientRect()
-      setDropPos({ top: rect.bottom + 4, left: rect.left })
-    }
-    setOpen(v => !v)
-  }
-
-  useEffect(() => {
-    if (!open) return
-    function handleMouseDown(e) {
-      if (dropRef.current?.contains(e.target)) return
-      if (btnRef.current?.contains(e.target))  return
-      setOpen(false)
-    }
-    function handleKey(e) {
-      if (e.key === 'Escape') { setOpen(false); btnRef.current?.focus() }
-    }
-    document.addEventListener('mousedown', handleMouseDown)
-    document.addEventListener('keydown', handleKey)
-    // Keyboard users land on the current option
-    dropRef.current?.querySelector('[aria-checked="true"]')?.focus()
-    return () => {
-      document.removeEventListener('mousedown', handleMouseDown)
-      document.removeEventListener('keydown', handleKey)
-    }
-  }, [open])
-
-  return (
-    <div className="relative inline-block">
-      <button
-        ref={btnRef}
-        type="button"
-        onClick={handleOpen}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        aria-label={`Status: ${cfg.label}. Change status`}
-        className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium cursor-pointer transition-colors ${cfg.pill}`}
-      >
-        <span>{cfg.label}</span>
-        <span aria-hidden="true" className={`material-symbols-outlined leading-none ${textColor}`} style={{ fontSize: '12px' }}>expand_more</span>
-      </button>
-
-      {open && createPortal(
-        <div
-          ref={dropRef}
-          role="menu"
-          style={{ top: dropPos.top, left: dropPos.left }}
-          className="fixed z-[9999] min-w-[110px] bg-[#1a1a1a] border border-[#2a2a2a] rounded-lg shadow-xl py-1 overflow-hidden"
-        >
-          {Object.keys(STATUS_CONFIG).map(opt => {
-            const oc = STATUS_CONFIG[opt]
-            return (
-              <button
-                key={opt}
-                type="button"
-                role="menuitemradio"
-                aria-checked={opt === status}
-                onMouseDown={e => e.stopPropagation()}
-                onClick={() => { onChange(opt); setOpen(false); btnRef.current?.focus() }}
-                className={`w-full text-left px-3 py-1.5 text-xs font-medium transition-colors hover:bg-[#2a2a2a] flex items-center gap-2 ${oc.text}`}
-              >
-                {opt === status && <span aria-hidden="true" className="material-symbols-outlined text-[12px]">check</span>}
-                {opt !== status && <span className="w-[12px]" />}
-                {oc.label}
-              </button>
-            )
-          })}
-        </div>,
-        document.body
-      )}
-    </div>
-  )
-}
 
 export default function ContractGenerator() {
   const { generations, dataLoaded, updateGenerationStatus, deleteGeneration } = useApp()
@@ -127,19 +38,9 @@ export default function ContractGenerator() {
     )
   }, [contractList, search])
 
-  // Map DB generation status → contract STATUS_CONFIG key
-  function toContractStatus(dbStatus) {
-    const s = (dbStatus || '').toLowerCase()
-    if (s === 'paid' || s === 'signed') return 'Signed'
-    if (s === 'active' || s === 'sent') return 'Sent'
-    return 'Draft'
-  }
-
-  async function handleStatusChange(contractId, val) {
+  async function handleStatusChange(contractId, status) {
     setActionError('')
-    // Map displayed status back to DB status
-    const dbStatus = val === 'Signed' ? 'paid' : val === 'Sent' ? 'active' : 'pending'
-    const result = await updateGenerationStatus(contractId, dbStatus)
+    const result = await updateGenerationStatus(contractId, status)
     if (!result.ok) setActionError(result.isNetworkError ? 'Server offline — status not saved.' : result.error)
   }
 
@@ -262,7 +163,6 @@ export default function ContractGenerator() {
                       </td>
                     </tr>
                   ) : filteredContracts.map((c) => {
-                    const contractStatus = toContractStatus(c.status)
                     return (
                     <tr key={c._id} className="group hover:bg-[#22c55e]/5 transition-colors">
                       <td className="px-6 py-4">
@@ -287,8 +187,9 @@ export default function ContractGenerator() {
                         </span>
                       </td>
                       <td className="px-6 py-4">
-                        <ContractStatusBadge
-                          status={contractStatus}
+                        <StatusMenu
+                          kind="contract"
+                          status={c.status}
                           onChange={val => handleStatusChange(c._id, val)}
                         />
                       </td>

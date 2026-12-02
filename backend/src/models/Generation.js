@@ -9,7 +9,7 @@ const generationSchema = new mongoose.Schema(
     type:            { type: String, enum: ['Invoice', 'Contract'], required: true },
     typeIcon:        { type: String, default: 'receipt_long' },
     amount:          { type: String, default: '$0.00' },
-    status:          { type: String, default: 'Pending' },
+    status:          { type: String, default: 'pending' },   // see utils/statuses.js
     downloadKind:    { type: String, default: 'invoice' },
     downloadPayload: { type: mongoose.Schema.Types.Mixed, default: {} },
   },

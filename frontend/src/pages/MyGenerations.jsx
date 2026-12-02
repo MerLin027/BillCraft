@@ -1,27 +1,9 @@
-import { useState, useRef, useEffect } from 'react'
-import { createPortal } from 'react-dom'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useApp } from '../context/useApp'
 import Sidebar from '../components/Sidebar'
+import StatusMenu from '../components/StatusMenu'
 import { downloadDocument, documentPayload, generationKind } from '../services/documents'
-
-// ── Status badge config — filled pills ────────────────────────────────────────
-const STATUS_CONFIG = {
-  paid:    { label: 'Paid',    pill: 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/25' },
-  active:  { label: 'Active',  pill: 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/25' },
-  pending: { label: 'Pending', pill: 'bg-amber-500/15   text-amber-400   border border-amber-500/25'   },
-  overdue: { label: 'Overdue', pill: 'bg-red-500/15     text-red-400     border border-red-500/25'     },
-  expired: { label: 'Expired', pill: 'bg-[#2a2a2a]      text-[#a3a3a3]   border border-[#3a3a3a]'     },
-}
-
-// ── Text colour per status (for dropdown text + chevron) ─────────────────────
-const STATUS_TEXT = {
-  paid:    'text-emerald-400',
-  active:  'text-emerald-400',
-  pending: 'text-amber-400',
-  overdue: 'text-red-400',
-  expired: 'text-[#a3a3a3]',
-}
 
 function toAmountFromPayload(g) {
   if (g.amount && g.amount !== '-') return g.amount
@@ -30,103 +12,6 @@ function toAmountFromPayload(g) {
   const total = items.reduce((sum, it) => sum + (Number(it.rate) || 0) * (Number(it.qty) || 0), 0)
   if (total <= 0) return '-'
   return `$${total.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-}
-
-function StatusBadge({ status, options, onChange }) {
-  const [open, setOpen] = useState(false)
-  const [dropPos, setDropPos] = useState({ top: 0, left: 0 })
-  const btnRef  = useRef(null)
-  const dropRef = useRef(null)
-  const cfg       = STATUS_CONFIG[status] ?? STATUS_CONFIG.expired
-  const textColor = STATUS_TEXT[status]   ?? 'text-[#a3a3a3]'
-
-  function handleOpen() {
-    if (!open && btnRef.current) {
-      const rect = btnRef.current.getBoundingClientRect()
-      setDropPos({ top: rect.bottom + 4, left: rect.left })
-    }
-    setOpen(v => !v)
-  }
-
-  // Close only when clicking outside both the trigger AND the portal panel
-  useEffect(() => {
-    if (!open) return
-    function handleMouseDown(e) {
-      if (dropRef.current?.contains(e.target)) return  // inside portal panel
-      if (btnRef.current?.contains(e.target))  return  // inside trigger button
-      setOpen(false)
-    }
-    function handleKey(e) {
-      if (e.key === 'Escape') { setOpen(false); btnRef.current?.focus() }
-    }
-    document.addEventListener('mousedown', handleMouseDown)
-    document.addEventListener('keydown', handleKey)
-    // Keyboard users land on the current option
-    dropRef.current?.querySelector('[aria-checked="true"]')?.focus()
-    return () => {
-      document.removeEventListener('mousedown', handleMouseDown)
-      document.removeEventListener('keydown', handleKey)
-    }
-  }, [open])
-
-  return (
-    <div className="relative inline-block">
-      {/* Trigger pill */}
-      <button
-        ref={btnRef}
-        type="button"
-        onClick={handleOpen}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        aria-label={`Status: ${cfg.label}. Change status`}
-        className={`
-          inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full
-          text-xs font-medium cursor-pointer transition-colors
-          ${cfg.pill}
-        `}
-      >
-        <span>{cfg.label}</span>
-        <span
-          aria-hidden="true"
-          className={`material-symbols-outlined leading-none ${textColor}`}
-          style={{ fontSize: '12px' }}
-        >
-          expand_more
-        </span>
-      </button>
-
-      {/* Portal — renders on document.body, fully outside the overflow:auto table */}
-      {open && createPortal(
-        <div
-          ref={dropRef}
-          role="menu"
-          style={{ top: dropPos.top, left: dropPos.left }}
-          className="fixed z-[9999] min-w-[110px] bg-[#1a1a1a] border border-[#2a2a2a] rounded-lg shadow-xl py-1 overflow-hidden"
-        >
-          {options.map(opt => {
-            const optCfg = STATUS_CONFIG[opt] ?? STATUS_CONFIG.expired
-            const optText = STATUS_TEXT[opt]   ?? 'text-[#a3a3a3]'
-            return (
-              <button
-                key={opt}
-                type="button"
-                role="menuitemradio"
-                aria-checked={opt === status}
-                onMouseDown={e => e.stopPropagation()}   // prevent the doc listener from firing first
-                onClick={() => { onChange(opt); setOpen(false); btnRef.current?.focus() }}
-                className={`w-full text-left px-3 py-1.5 text-xs font-medium hover:bg-[#22c55e]/10 transition-colors ${optText} ${
-                  opt === status ? 'bg-[#22c55e]/5' : ''
-                }`}
-              >
-                {optCfg.label}
-              </button>
-            )
-          })}
-        </div>,
-        document.body
-      )}
-    </div>
-  )
 }
 
 // ── Main component ────────────────────────────────────────────────────────────
@@ -146,8 +31,8 @@ export default function MyGenerations() {
     date:          g.date || (g.createdAt ? new Date(g.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '-'),
     dateRed:       false,
     amount:        toAmountFromPayload(g),
-    status:        g.status?.toLowerCase() || 'pending',
-    statusOptions: g.type === 'Contract' ? ['active', 'expired'] : ['paid', 'pending', 'overdue'],
+    kind:          generationKind(g),
+    status:        g.status,
   }))
   const [search, setSearch] = useState('')
   const [currentPage, setCurrentPage] = useState(1)
@@ -163,8 +48,10 @@ export default function MyGenerations() {
 
   // Update the status through the API using the MongoDB _id
   async function handleStatusChange(row, newStatus) {
-    if (row._id) {
-      await updateGenerationStatus(row._id, newStatus)
+    setDownloadError('')
+    const result = await updateGenerationStatus(row._id, newStatus)
+    if (!result.ok) {
+      setDownloadError(result.isNetworkError ? 'Server offline — status not saved.' : `Status not saved: ${result.error}`)
     }
   }
 
@@ -260,7 +147,7 @@ export default function MyGenerations() {
                     </tr>
                   )}
                   {pagedRows.map((row) => (
-                    <tr key={row.id} className="group hover:bg-[#22c55e]/5 transition-colors">
+                    <tr key={row._id} className="group hover:bg-[#22c55e]/5 transition-colors">
 
                       {/* ID */}
                       <td className="px-6 py-4 font-mono text-[#a3a3a3]">{row.id}</td>
@@ -295,9 +182,9 @@ export default function MyGenerations() {
 
                       {/* Status */}
                       <td className="px-6 py-4">
-                        <StatusBadge
+                        <StatusMenu
+                          kind={row.kind}
                           status={row.status}
-                          options={row.statusOptions}
                           onChange={newStatus => handleStatusChange(row, newStatus)}
                         />
                       </td>

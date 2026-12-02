@@ -2,6 +2,8 @@ import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useApp } from '../context/useApp'
 import Sidebar from '../components/Sidebar'
+import { STATUS_STYLES, normalizeStatus } from '../constants/statuses'
+import { generationKind } from '../services/documents'
 
 
 // Compute the numeric dollar value for a generation, falling back to payload items
@@ -23,14 +25,6 @@ function getNumericAmount(g) {
   return subtotal + (subtotal * taxRate) / 100
 }
 
-const STATUS_STYLES = {
-  paid:    { label: 'Paid',    statusStyle: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20', dotStyle: 'bg-emerald-400' },
-  active:  { label: 'Active',  statusStyle: 'bg-blue-500/10 text-blue-400 border-blue-500/20',           dotStyle: 'bg-blue-400' },
-  pending: { label: 'Pending', statusStyle: 'bg-amber-500/10 text-amber-400 border-amber-500/20',         dotStyle: 'bg-amber-400' },
-  overdue: { label: 'Overdue', statusStyle: 'bg-red-500/10 text-red-400 border-red-500/20',               dotStyle: 'bg-red-400' },
-  expired: { label: 'Expired', statusStyle: 'bg-slate-500/10 text-slate-400 border-slate-500/20',         dotStyle: 'bg-slate-400' },
-}
-
 export default function Dashboard() {
   const navigate = useNavigate()
   const { user, clients, generations } = useApp()
@@ -43,20 +37,22 @@ export default function Dashboard() {
     year: 'numeric',
   }))
 
-  const displayName = user?.name ?? 'Alex'
+  const displayName = user?.name || 'there'
   const invoiceGenerations = useMemo(
-    () => generations.filter(g => (g.type || 'Invoice').toLowerCase() === 'invoice'),
+    () => generations.filter(g => generationKind(g) === 'invoice'),
     [generations]
   )
+  // Money still owed: unpaid invoices only (contracts aren't bills).
   const pendingOrOverdueTotal = useMemo(() => {
-    return generations
-      .filter(g => ['pending', 'overdue'].includes((g.status || '').toLowerCase()))
+    return invoiceGenerations
+      .filter(g => ['pending', 'overdue'].includes(normalizeStatus('invoice', g.status)))
       .reduce((sum, g) => sum + getNumericAmount(g), 0)
-  }, [generations])
+  }, [invoiceGenerations])
+  // Contracts that are out with the client or in force.
   const activeContractsCount = useMemo(() => {
     return generations.filter(g =>
-      (g.type || '').toLowerCase() === 'contract' &&
-      ['active', 'sent', 'signed', 'paid'].includes((g.status || '').toLowerCase())
+      generationKind(g) === 'contract' &&
+      ['sent', 'signed'].includes(normalizeStatus('contract', g.status))
     ).length
   }, [generations])
   const recentRows = useMemo(() => {
@@ -65,8 +61,7 @@ export default function Dashboard() {
       .sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0))
       .slice(0, 6)
       .map(g => {
-        const normalizedStatus = (g.status || 'pending').toLowerCase()
-        const cfg = STATUS_STYLES[normalizedStatus] || STATUS_STYLES.pending
+        const cfg = STATUS_STYLES[normalizeStatus(generationKind(g), g.status)]
         const name = g.title || 'Untitled'
         const initials = name
           .split(/\s+/)
@@ -85,8 +80,8 @@ export default function Dashboard() {
           amount: g.amount || '-',
           amountClass: g.amount && g.amount !== '-' ? 'text-[#f5f5f5]' : 'text-slate-400',
           status: cfg.label,
-          statusStyle: cfg.statusStyle,
-          dotStyle: cfg.dotStyle,
+          statusStyle: cfg.pill,
+          dotStyle: cfg.dot,
         }
       })
     return mapped

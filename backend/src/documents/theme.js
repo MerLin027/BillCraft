@@ -44,7 +44,6 @@ const STATUS = {
   paid:    { label: 'Paid',    color: '#16a34a' },
   pending: { label: 'Pending', color: '#d97706' },
   overdue: { label: 'Overdue', color: '#dc2626' },
-  draft:   { label: 'Draft',   color: '#6b7280' },
 }
 
 const PAGE = {

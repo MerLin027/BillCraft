@@ -4,6 +4,7 @@ import { useApp } from '../context/useApp'
 import Sidebar from '../components/Sidebar'
 import EditorNotice from '../components/EditorNotice'
 import { downloadDocument, documentPayload } from '../services/documents'
+import { DEFAULT_STATUS, STATUS_STYLES, normalizeStatus } from '../constants/statuses'
 
 const inputUnderline =
   'w-full bg-transparent border-0 border-b border-[#2a2a2a] focus:border-[#22c55e] px-0 py-2 text-[#f5f5f5] placeholder-[#888888] focus:ring-0 outline-none transition-colors text-sm'
@@ -51,6 +52,7 @@ function InvoiceForm({ initial = null }) {
   // save; later saves and downloads update the same record.
   const [recordId,      setRecordId]      = useState(initial?._id ?? null)
   const [invoiceNumber, setInvoiceNumber] = useState(initial?.invoiceNumber ?? '')
+  const [status,        setStatus]        = useState(() => normalizeStatus('invoice', initial?.status))
 
   // Bill From
   const [fromName,   setFromName]   = useState(saved.fromName  ?? (isEdit ? '' : user?.businessName || user?.name || ''))
@@ -147,7 +149,7 @@ function InvoiceForm({ initial = null }) {
     }
     const result = recordId
       ? await updateGeneration(recordId, data)
-      : await addGeneration({ ...data, type: 'Invoice', status: 'Pending' })
+      : await addGeneration({ ...data, type: 'Invoice', status: DEFAULT_STATUS.invoice })
     if (!result.ok) {
       setInvoiceErrors([
         result.isNetworkError
@@ -158,6 +160,7 @@ function InvoiceForm({ initial = null }) {
     }
     setRecordId(result.generation._id)
     setInvoiceNumber(result.generation.invoiceNumber || '')
+    setStatus(normalizeStatus('invoice', result.generation.status))
     return result.generation
   }
 
@@ -305,9 +308,10 @@ function InvoiceForm({ initial = null }) {
                     </div>
                     <div className="flex flex-col gap-1.5">
                       <span className="text-xs font-bold text-[#888888] uppercase tracking-wider">Status</span>
-                      <div className="h-10 flex items-center px-3 rounded-lg bg-yellow-500/10 border border-yellow-500/20 text-yellow-500 text-sm font-bold">
-                        <span className="w-2 h-2 rounded-full bg-yellow-500 mr-2 shrink-0" />
-                        Pending
+                      {/* Changed from My Generations; shown here as it will print on the invoice. */}
+                      <div className={`h-10 flex items-center px-3 rounded-lg text-sm font-bold ${STATUS_STYLES[status].pill}`}>
+                        <span className={`w-2 h-2 rounded-full mr-2 shrink-0 ${STATUS_STYLES[status].dot}`} />
+                        {STATUS_STYLES[status].label}
                       </div>
                     </div>
                   </div>

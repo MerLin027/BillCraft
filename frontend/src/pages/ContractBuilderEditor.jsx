@@ -3,6 +3,7 @@ import Sidebar from '../components/Sidebar'
 import { useApp } from '../context/useApp'
 import Checkbox from '../components/Checkbox'
 import ContractPreview from '../components/ContractPreview'
+import { DEFAULT_STATUS } from '../constants/statuses'
 import { downloadDocument, documentPayload } from '../services/documents'
 
 
@@ -186,7 +187,7 @@ export default function ContractBuilderEditor({ onBack, initial = null }) {
     }
     const result = recordId
       ? await updateGeneration(recordId, data)
-      : await addGeneration({ ...data, type: 'Contract', status: 'pending' })
+      : await addGeneration({ ...data, type: 'Contract', status: DEFAULT_STATUS.contract })
     if (!result.ok) {
       setContractError(
         result.isNetworkError

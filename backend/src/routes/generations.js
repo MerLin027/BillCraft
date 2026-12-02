@@ -3,22 +3,21 @@ const Generation = require('../models/Generation')
 const User       = require('../models/User')
 const sendDbError = require('../utils/dbError')
 const auth       = require('../middleware/auth')
+const { isAcceptedStatus, normalizeStatus, DEFAULT_STATUS } = require('../utils/statuses')
 
 // All routes require a valid JWT
 router.use(auth)
 
-// Statuses the UI writes (case varies between screens, so compare lowercased).
-const ALLOWED_STATUSES = new Set(['pending', 'paid', 'overdue', 'active', 'expired', 'draft', 'sent', 'signed'])
-const isValidStatus = (s) => typeof s === 'string' && ALLOWED_STATUSES.has(s.toLowerCase())
 const optString = (v, max) => v === undefined || v === null || (typeof v === 'string' && v.length <= max)
 const isPlainObject = (v) => typeof v === 'object' && v !== null && !Array.isArray(v)
 
 /**
  * Validates the editable fields shared by create (POST) and update (PATCH).
- * `title` is required on create; on update every field is optional.
+ * `title` is required on create; on update every field is optional. `type`
+ * is the document type ('Invoice' | 'Contract'): statuses are checked per type.
  * Returns an error message, or null when the body is valid.
  */
-function fieldProblem(body, { create }) {
+function fieldProblem(body, { create, type }) {
   const { title, subtitle, typeIcon, amount, status, downloadKind, downloadPayload } = body
   if (create || title !== undefined) {
     if (typeof title !== 'string' || !title.trim() || title.length > 200) return 'Title is required.'
@@ -26,7 +25,7 @@ function fieldProblem(body, { create }) {
   if (!optString(subtitle, 300) || !optString(typeIcon, 50) || !optString(amount, 50) || !optString(downloadKind, 30)) {
     return 'Invalid field value.'
   }
-  if (status !== undefined && !isValidStatus(status)) return 'Invalid status.'
+  if (status !== undefined && !isAcceptedStatus(type, status)) return 'Invalid status.'
   if (downloadPayload !== undefined && !isPlainObject(downloadPayload)) return 'downloadPayload must be an object.'
   return null
 }
@@ -88,7 +87,7 @@ router.post('/', async (req, res) => {
   if (!['Invoice', 'Contract'].includes(type)) {
     return res.status(400).json({ error: 'Type must be Invoice or Contract.' })
   }
-  const problem = fieldProblem(body, { create: true })
+  const problem = fieldProblem(body, { create: true, type })
   if (problem) return res.status(400).json({ error: problem })
 
   try {
@@ -103,7 +102,7 @@ router.post('/', async (req, res) => {
       type,
       typeIcon:        typeIcon  || (type === 'Invoice' ? 'receipt_long' : 'gavel'),
       amount:          amount    || '$0.00',
-      status:          status    || 'Pending',
+      status:          status !== undefined ? normalizeStatus(type, status) : DEFAULT_STATUS[type],
       downloadKind:    downloadKind || (type === 'Invoice' ? 'invoice' : 'contract'),
       downloadPayload: stampPayload(downloadPayload || {}, invoiceNumber),
     })
@@ -120,19 +119,18 @@ router.post('/', async (req, res) => {
 router.patch('/:id', async (req, res) => {
   const body = req.body ?? {}
   if (!isPlainObject(body)) return res.status(400).json({ error: 'Request body must be a JSON object.' })
-  const problem = fieldProblem(body, { create: false })
-  if (problem) return res.status(400).json({ error: problem })
-
   try {
     const generation = await Generation.findOne({ _id: req.params.id, userId: req.userId })
     if (!generation) return res.status(404).json({ error: 'Generation not found.' })
+    const problem = fieldProblem(body, { create: false, type: generation.type })
+    if (problem) return res.status(400).json({ error: problem })
 
     const { title, subtitle, typeIcon, amount, status, downloadKind, downloadPayload } = body
     if (title !== undefined)        generation.title        = title.trim()
     if (subtitle !== undefined)     generation.subtitle     = subtitle?.trim() || ''
     if (typeIcon)                   generation.typeIcon     = typeIcon
     if (amount)                     generation.amount       = amount
-    if (status !== undefined)       generation.status       = status
+    if (status !== undefined)       generation.status       = normalizeStatus(generation.type, status)
     if (downloadKind)               generation.downloadKind = downloadKind
     if (downloadPayload !== undefined) {
       generation.downloadPayload = stampPayload(downloadPayload, generation.invoiceNumber)
@@ -150,15 +148,13 @@ router.patch('/:id', async (req, res) => {
 router.patch('/:id/status', async (req, res) => {
   const { status } = req.body ?? {}
   if (!status) return res.status(400).json({ error: 'status field is required.' })
-  if (!isValidStatus(status)) return res.status(400).json({ error: 'Invalid status.' })
 
   try {
-    const generation = await Generation.findOneAndUpdate(
-      { _id: req.params.id, userId: req.userId },
-      { status },
-      { new: true }
-    )
+    const generation = await Generation.findOne({ _id: req.params.id, userId: req.userId })
     if (!generation) return res.status(404).json({ error: 'Generation not found.' })
+    if (!isAcceptedStatus(generation.type, status)) return res.status(400).json({ error: 'Invalid status.' })
+    generation.status = normalizeStatus(generation.type, status)
+    await generation.save()
     res.json({ generation })
   } catch (err) {
     sendDbError(res, err, '[PATCH generations/:id/status]', 'Generation not found.')

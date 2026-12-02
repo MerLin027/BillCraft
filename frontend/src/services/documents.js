@@ -6,6 +6,7 @@
 // filename. Every screen that downloads a document goes through here.
 // ─────────────────────────────────────────────────────────────────────────────
 import { API_BASE } from './api'
+import { normalizeStatus } from '../constants/statuses'
 
 const ENDPOINTS = {
   invoice:  { pdf: '/api/invoices/download',  word: '/api/invoices/word' },
@@ -28,7 +29,7 @@ export function documentPayload(g) {
   return {
     ...payload,
     ...(g.invoiceNumber ? { invoiceNumber: g.invoiceNumber } : {}),
-    status: String(g.status || 'pending').toLowerCase(),
+    status: normalizeStatus('invoice', g.status),
   }
 }
 
