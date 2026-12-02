@@ -62,15 +62,6 @@ function items(body) {
   })
 }
 
-/** Body must be a JSON object (express.json leaves req.body undefined otherwise). */
-function requireBody(req) {
-  const b = req.body
-  if (!b || typeof b !== 'object' || Array.isArray(b)) {
-    throw new DocInputError('Request body must be a JSON object.')
-  }
-  return b
-}
-
 /** Make a value safe for the Content-Disposition filename parameter. */
 function safeFilename(base, ext) {
   const cleaned = String(base)
@@ -80,4 +71,4 @@ function safeFilename(base, ext) {
   return `${cleaned || 'document'}.${ext}`
 }
 
-module.exports = { DocInputError, text, number, bool, items, requireBody, safeFilename, MAX_ITEMS, MAX_NOTES }
+module.exports = { DocInputError, text, number, bool, items, safeFilename, MAX_ITEMS, MAX_NOTES }

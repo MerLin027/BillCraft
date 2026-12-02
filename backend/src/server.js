@@ -18,9 +18,7 @@ if (process.env.JWT_SECRET.length < 32) {
 // ── Route imports ────────────────────────────────────────────────────────────
 const invoiceRoutes      = require('./routes/invoices')
 const contractRoutes     = require('./routes/contracts')
-const invoiceWordRoutes  = require('./routes/invoiceWord')
-const contractWordRoutes = require('./routes/contractWord')
-const authRoutes         = require('./routes/auth')
+const authRoutes        = require('./routes/auth')
 const clientRoutes       = require('./routes/clients')
 const generationRoutes   = require('./routes/generations')
 
@@ -100,11 +98,9 @@ app.use('/api/clients',     clientRoutes)
 app.use('/api/generations', generationRoutes)
 
 // PDF + Word document generation routes (stateless — no auth required, rate limited per IP;
-// input is validated and capped in utils/docInput.js)
+// input is validated and capped in documents/input.js). Each router serves /download and /word.
 app.use('/api/invoices',    documentLimiter, invoiceRoutes)
-app.use('/api/invoices',    invoiceWordRoutes)
 app.use('/api/contracts',   documentLimiter, contractRoutes)
-app.use('/api/contracts',   contractWordRoutes)
 
 // ── 404 fallback ─────────────────────────────────────────────────────────────
 app.use((_req, res) => res.status(404).json({ error: 'Route not found.' }))
